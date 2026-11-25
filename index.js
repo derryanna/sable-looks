@@ -1,7 +1,7 @@
 import { DEF, OWNER, OLD_OWNERS, ORNAMENTS, GENERATION, cleanName, buildScripts, applyDisplay } from './gen.js';
 import { LANGUAGES, makeT, resolveLanguage } from './i18n.js';
 
-const VERSION = '0.7.4';
+const VERSION = '0.8.0';
 const KEY = 'sable_looks';
 const OLD_KEYS = ['tag_looks'];
 const UI_DEF = { fontSize: 13, lang: 'auto' };
@@ -127,6 +127,7 @@ const FILE_HINTS = {
     img: 'A photo, a drawing or an animated GIF behind the text.',
     stk1: 'A picture pinned over a corner of the box, like a flower or a ribbon. One with a see-through background looks best.',
     stk2: 'A second one for another corner.',
+    fontFile: 'A font file from your device: ttf, otf, woff or woff2.',
 };
 
 const SECTIONS = [
@@ -145,7 +146,13 @@ const SECTIONS = [
         ['shadow', 'range', 'Shadow', 0, 60], ['blur', 'range', 'Glass blur', 0, 20], ['pad', 'range', 'Padding', 4, 40],
     ]],
     ['Text', [
-        ['font', 'select', 'Font', [['Georgia, serif', 'Serif'], ['system-ui, sans-serif', 'Sans'], ['ui-monospace, monospace', 'Mono'], ['cursive', 'Handwritten']]],
+        ['font', 'select', 'Font', [['inherit', 'Same as the chat'], ['Georgia, serif', 'Serif'], ['system-ui, sans-serif', 'Sans'], ['ui-monospace, monospace', 'Mono'], ['cursive', 'Handwritten'],
+            ['Noto Sans, sans-serif', 'Noto Sans'], ['Palatino Linotype, Book Antiqua, Palatino, Noto Serif, serif', 'Book serif'], ['Courier New, Cutive Mono, monospace', 'Typewriter'],
+            ['Roboto Condensed, Arial Narrow, sans-serif-condensed, sans-serif', 'Narrow'], ['Comic Sans MS, Coming Soon, Chalkboard SE, cursive', 'Casual'],
+            ['Impact, Haettenschweiler, Arial Black, fantasy', 'Poster'], ['fantasy', 'Decorative']]],
+        ['fontName', 'input', 'Or a font by its name', 'a font your tavern or theme already has'],
+        ['fontFile', 'file', 'Or your own font file', '.ttf,.otf,.woff,.woff2'],
+        ['font', 'note', 'Which of the listed fonts exist depends on the phone or computer. Your own file works everywhere your tavern is opened.'],
         ['size', 'range', 'Size', 10, 28], ['color', 'color', 'Colour'],
     ]],
     ['Title', [
@@ -175,7 +182,7 @@ const SECTIONS = [
         ['picShape', 'seg', 'Shape', [['square', 'Square'], ['round', 'Rounded'], ['circle', 'Circle']]],
         ['img', 'file', 'Behind the text'],
         ['fit', 'seg', 'Placement', [['cover', 'Fill'], ['contain', 'Whole'], ['tile', 'Tile']]],
-        ['dark', 'range', 'Darken it', 0, 90],
+        ['imgAlpha', 'range', 'How solid the picture is', 5, 100], ['dark', 'range', 'Darken it', 0, 90],
         ['tex', 'seg', 'Texture on top', [['none', 'None'], ['dots', 'Dots'], ['grid', 'Grid'], ['stripes', 'Stripes']]],
         ['stk1', 'file', 'Corner sticker 1'],
         ['stk1Pos', 'seg', 'Corner', CORNERS], ['stk1Size', 'range', 'Size', 24, 160],
@@ -205,7 +212,7 @@ function renderEditor() {
         if (type === 'select') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><select class="text_pole" data-k="${k}">${a.map(([val, txt]) => `<option value="${esc(val)}" ${val === v ? 'selected' : ''}>${esc(T(txt))}</option>`).join('')}</select></div>`;
         if (type === 'seg') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-seg" data-k="${k}">${a.map(([val, txt]) => `<button type="button" class="menu_button ${val === v ? 'sl-on' : ''}" data-v="${esc(val)}">${esc(T(txt))}</button>`).join('')}</div></div>`;
         if (type === 'note') return `<p class="sl-hint sl-full">${label}</p>`;
-        if (type === 'file') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-seg"><button type="button" class="menu_button" data-act="pick"><i class="fa-solid fa-image" aria-hidden="true"></i> ${esc(T(v ? 'Choose another file' : 'Choose a file'))}</button>${v ? `<button type="button" class="menu_button" data-act="noimg" data-for="${k}">${esc(T('Remove'))}</button>` : ''}<input type="file" accept="image/*" data-k="${k}" hidden></div><small class="sl-hint" data-status="${k}">${esc(T(v ? 'A picture is set.' : FILE_HINTS[k] || ''))}</small></div>`;
+        if (type === 'file') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-seg"><button type="button" class="menu_button" data-act="pick"><i class="fa-solid fa-image" aria-hidden="true"></i> ${esc(T(v ? 'Choose another file' : 'Choose a file'))}</button>${v ? `<button type="button" class="menu_button" data-act="noimg" data-for="${k}">${esc(T('Remove'))}</button>` : ''}<input type="file" accept="${a || 'image/*'}" data-k="${k}" hidden></div><small class="sl-hint" data-status="${k}">${esc(T(v ? (k === 'fontFile' ? 'A font file is set.' : 'A picture is set.') : FILE_HINTS[k] || ''))}</small></div>`;
         return '';
     }).join(''), `data-si="${si}" ${openSecs[si] ? 'open' : ''}`)).join('') + shareGroup(t);
 }
@@ -269,13 +276,23 @@ let uploadCount = 0;
 async function uploadDataUrl(dataUrl) {
     const m = /^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
     if (!m) throw new Error('not a picture');
-    const name = `sable-looks-${Date.now()}-${++uploadCount}.${PICTURE_TYPES[m[1]]}`;
-    const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name, data: m[2] }) });
+    return uploadBase64(m[2], PICTURE_TYPES[m[1]]);
+}
+async function uploadBase64(data, ext) {
+    const name = `sable-looks-${Date.now()}-${++uploadCount}.${ext}`;
+    const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name, data }) });
     if (!res.ok) throw new Error('upload ' + res.status);
     const path = String((await res.json()).path || '').replace(/\\/g, '/');
     return path.startsWith('/') ? path : '/' + path;
 }
 const uploadPicture = async file => uploadDataUrl(await readAsDataUrl(file));
+const FONT_EXT = /\.(ttf|otf|woff2?)$/i, FONT_MAX = 12 * 1024 * 1024, BASE64 = /^[A-Za-z0-9+/=]+$/;
+/** Stores a font file on this tavern. The kind is taken from the file's name; browsers do not agree on a type for fonts. */
+async function uploadFont(file) {
+    const m = FONT_EXT.exec(file.name || '');
+    if (!m || file.size > FONT_MAX) throw new Error('not a font file');
+    return uploadBase64((await readAsDataUrl(file)).split(',')[1], m[1].toLowerCase());
+}
 
 function copyLook(fromName) {
     const from = st.tags.find(x => x.name === fromName), t = cur();
@@ -291,7 +308,13 @@ async function exportLook() {
         try { const r = await fetch(look[k]); if (r.ok) pictures[k] = await readAsDataUrl(await r.blob()); } catch { /* the look is saved without this picture */ }
         look[k] = '';
     }
-    const file = { app: 'sable-looks', format: 1, name: t.name, sample: t.sample || '', look, pictures };
+    const fonts = {};
+    if (look.fontFile) {
+        const ext = (FONT_EXT.exec(look.fontFile) || [])[1];
+        try { const r = await fetch(look.fontFile); if (ext && r.ok) fonts.fontFile = { ext: ext.toLowerCase(), data: (await readAsDataUrl(await r.blob())).split(',')[1] }; } catch { /* the look is saved without the font */ }
+        look.fontFile = '';
+    }
+    const file = { app: 'sable-looks', format: 1, name: t.name, sample: t.sample || '', look, pictures, fonts };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }));
     a.download = `sable-look-${t.name.replace(/[^\w-]+/g, '_') || 'tag'}.json`;
@@ -305,7 +328,11 @@ async function importLook(file) {
     const data = JSON.parse(await file.text());
     if (data?.app !== 'sable-looks' || typeof data.look !== 'object' || !data.look) throw new Error('not a look file');
     const s = { ...DEF };
-    for (const k of Object.keys(DEF)) if (typeof data.look[k] === typeof DEF[k] && !PICTURE_KEYS.includes(k)) s[k] = data.look[k];
+    for (const k of Object.keys(DEF)) if (typeof data.look[k] === typeof DEF[k] && !PICTURE_KEYS.includes(k) && k !== 'fontFile') s[k] = data.look[k];
+    const font = data.fonts?.fontFile;
+    if (font && typeof font.data === 'string' && /^(ttf|otf|woff2?)$/.test(font.ext) && font.data.length < FONT_MAX * 1.4 && BASE64.test(font.data)) {
+        try { s.fontFile = await uploadBase64(font.data, font.ext); } catch { /* the look loads without the font */ }
+    }
     for (const k of PICTURE_KEYS) {
         const pic = data.pictures?.[k];
         if (typeof pic === 'string') { try { s[k] = await uploadDataUrl(pic); } catch { /* skip a picture that is not a picture */ } }
@@ -364,7 +391,7 @@ function wire() {
             return;
         }
         const k = el.dataset.k, status = ed.querySelector(`[data-status=${k}]`);
-        try { if (status) status.textContent = T('Uploading…'); cur().s[k] = await uploadPicture(el.files[0]); all(); }
+        try { if (status) status.textContent = T('Uploading…'); cur().s[k] = await (k === 'fontFile' ? uploadFont(el.files[0]) : uploadPicture(el.files[0])); all(); }
         catch (err) { console.warn('[Sable Looks] picture upload failed', err); if (status) status.textContent = T('Could not upload this file.'); }
     });
     ed.addEventListener('click', e => {

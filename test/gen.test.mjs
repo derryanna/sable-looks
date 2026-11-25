@@ -65,6 +65,18 @@ const tag = (name, s) => ({ name, s: { ...DEF, ...s } });
     assert.match(css, /\.sl-mind\{position:relative;overflow:hidden/, 'the box cuts the sheet to its own shape');
     assert.ok(!buildScripts(tag('mind', { mode: 'open' }))[0].replaceString.includes('summary::before'));
 }
+// 4d. fonts and a see-through picture
+{
+    const css = buildScripts(tag('mind', { font: 'Noto Sans, sans-serif', fontName: 'Pixel  Font"; } body{x:y', fontFile: '/user/files/a-1.woff2', img: '/user/files/p.png', imgAlpha: 40 }))[0].replaceString;
+    assert.match(css, /@font-face\{font-family:"sl-font-mind";src:url\("\/user\/files\/a-1\.woff2"\);font-display:swap\}/);
+    assert.match(css, /font-family:"sl-font-mind", "Pixel Font bodyxy", Noto Sans, sans-serif;/);
+    assert.match(css, /\.sl-mind-img\{[^}]*opacity:0\.4\}/);
+    const bad = buildScripts(tag('mind', { fontFile: 'https://x.test/f.woff2', font: 'x;} body{display:none' }))[0].replaceString;
+    assert.ok(!bad.includes('@font-face') && !bad.includes('x.test') && !bad.includes('body{'), 'only a local font file, and no CSS in the font name');
+    assert.ok(!buildScripts(tag('mind', { fontFile: '/user/files/evil.svg' }))[0].replaceString.includes('@font-face'));
+    assert.match(buildScripts(tag('mind', { font: 'inherit' }))[0].replaceString, /font-family:inherit;/);
+    assert.match(buildScripts(tag('mind', { img: '/user/files/p.png' }))[0].replaceString, /opacity:1\}/);
+}
 // 5. cells off: nothing changes in the old behaviour
 {
     const t = tag('plan', {});

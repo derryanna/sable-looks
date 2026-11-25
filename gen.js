@@ -8,7 +8,7 @@ export const GENERATION = 4;
 export const DEF = {
     mode: 'open', label: '', cardHead: 'lines', bg1: '#1d1a2e', grad: false, bg2: '#3a2a55', angle: 160, alpha: 100, radius: 14, bw: 1, bc: '#4a4466',
     shadow: 20, blur: 0, pad: 16, font: 'Georgia, serif', size: 15, color: '#e8d9cf', titleOn: true, titleUp: false, titleSize: 20,
-    titleColor: '#ffffff', img: '', fit: 'cover', dark: 40, pic: '', picPos: 'left', picSize: 64, picShape: 'round',
+    titleColor: '#ffffff', fontName: '', fontFile: '', img: '', imgAlpha: 100, fit: 'cover', dark: 40, pic: '', picPos: 'left', picSize: 64, picShape: 'round',
     titleAlign: 'left', titleOrn: 'none', titleRules: false, titleCaps: false,
     cells: false, cols: 2, cellBox: true, kv: true, pipe: false, heads: false, cellTap: false, cellFit: 'grid', cellStyle: 'row', bigSize: 26, bars: false, barColor: '#a78bfa', wide: '',
     stk1: '', stk1Pos: 'tl', stk1Size: 70, stk2: '', stk2Pos: 'br', stk2Size: 70, tex: 'none', fx: 'none', fxStr: 50, fxSpd: 50, fxColor: '#a78bfa', model: 'keep', depth: 3,
@@ -35,6 +35,10 @@ const rgba = (h, a) => { const n = parseInt(hex(h).slice(1), 16); return `rgba($
 const num = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
 // A picture address may only be a path on this tavern: no scheme, no quotes, no brackets.
 const safeImg = v => /^\/[\w\-./%]+$/.test(v || '') ? v : '';
+// The same for a font file, and only the four font formats.
+const safeFont = v => /^\/[\w\-./%]+\.(ttf|otf|woff2?)$/i.test(v || '') ? v : '';
+/** A font name typed by hand: letters, digits, spaces, dashes. */
+export const cleanFontName = v => String(v || '').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
 const hasStickers = s => ['stk1', 'stk2'].some(k => safeImg(s[k]));
 /** Labels of the cells that take a whole row: plain words only, so they are safe inside a CSS selector. */
@@ -49,11 +53,15 @@ export function buildCss(tag) {
     const fxo = num(s.fxStr, 0, 100) / 100, fxd = +(0.25 + (100 - num(s.fxSpd, 0, 100)) / 100 * 2.2).toFixed(2);
     const img = safeImg(s.img), dark = num(s.dark, 0, 90) / 100;
     const out = [];
+    // The font: the user's own file first, then a font they named, then the choice from the list.
+    const fontFile = safeFont(s.fontFile), fontName = cleanFontName(s.fontName), ownFont = 'sl-font-' + slug(tag.name);
+    const family = (fontFile ? `"${ownFont}", ` : '') + (fontName ? `"${fontName}", ` : '') + (String(s.font).replace(/[^\w ,-]/g, '') || 'inherit');
+    if (fontFile) out.push(`@font-face{font-family:"${ownFont}";src:url("${fontFile}");font-display:swap}`);
     out.push(`${c}{position:relative;overflow:hidden;margin:10px 0;isolation:isolate;line-height:1.45;white-space:normal;`
         + `background:${bg};border-radius:${num(s.radius, 0, 40)}px;border:${num(s.bw, 0, 6)}px solid ${hex(s.bc)};padding:${num(s.pad, 4, 40)}px;`
         + `box-shadow:0 ${Math.round(sh / 5)}px ${sh}px rgba(0,0,0,${sh ? .45 : 0});`
         + (blur ? `backdrop-filter:blur(${blur}px);-webkit-backdrop-filter:blur(${blur}px);` : '')
-        + `font-family:${String(s.font).replace(/[^\w ,-]/g, '')};font-size:${num(s.size, 10, 28)}px;color:${hex(s.color)}}`);
+        + `font-family:${family};font-size:${num(s.size, 10, 28)}px;color:${hex(s.color)}}`);
     out.push(`${c}-lay{position:absolute;inset:0;pointer-events:none;z-index:-1}`);
     out.push(`${c}-in{position:relative}`);
     const centre = s.titleAlign === 'center', fancy = centre || s.titleRules || ORNAMENTS.includes(s.titleOrn);
@@ -115,7 +123,7 @@ export function buildCss(tag) {
         out.push(`${c}-out > ${c}{margin:0}`);
     }
     const fit = { cover: 'center/cover no-repeat', contain: 'center/contain no-repeat', tile: '0 0/auto repeat' }[s.fit] || 'center/cover no-repeat';
-    if (img) out.push(`${c}-img{background:linear-gradient(rgba(0,0,0,${dark}),rgba(0,0,0,${dark})), url("${img}") ${fit}}`);
+    if (img) out.push(`${c}-img{background:linear-gradient(rgba(0,0,0,${dark}),rgba(0,0,0,${dark})), url("${img}") ${fit};opacity:${num(s.imgAlpha, 5, 100) / 100}}`);
     if (TEX[s.tex]) out.push(`${c}-tex{background:${TEX[s.tex]}}`);
     const pic = safeImg(s.pic);
     if (pic) {

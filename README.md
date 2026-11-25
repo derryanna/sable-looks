@@ -30,10 +30,10 @@ Add as many tags as you like; each one has its own look.
 ## What you can set
 
 - **Behaviour.** An open box, a card that opens on tap, a block folded under a button, or hidden. A card can show the first lines of the block on top, or your own text with everything else hidden until you tap. What the model sees: always, only in the last N replies, or never.
-- **Box and text.** Colour, gradient, corners, frame, shadow, glass blur, font, size.
+- **Box and text.** Colour, gradient, corners, frame, shadow, glass blur, size. Fonts: a list of built-in ones, any font your tavern or theme already has (by name), or your own font file.
 - **Title.** The first line as a title: left or centred, capitals, small caps, thin lines at the sides, an ornament.
 - **Lines.** Each line as a cell, 1 to 4 in a row or as wide as its text. `Label: value` splits into a label and a value. One-line blocks can be split by `|`. Bars for values like `45%` and `199/210`. Label on top with a big value. Cells that take a whole row. Sub-headings. Cells that open on tap, for example one per character.
-- **Picture or GIF.** Behind the text, inside the block (left, right, on top), and two stickers pinned over the corners.
+- **Picture or GIF.** Behind the text, as solid or as see-through as you like; inside the block (left, right, on top); and two stickers pinned over the corners.
 - **Effect.** Rain, snow, glow, shimmer.
 - **Copy and share.** Copy a look from one tag to another, save a look to a file with its pictures inside, load a look from a file.
 - **Danger zone.** The size of the panel itself, and reset buttons.
@@ -59,7 +59,7 @@ The first line is the title. Lines like `STR: 17` become a label and a value. A 
 
 Sable Looks writes ordinary global regex scripts, named `Sable Looks: <tag> …`. You can see them in the Regex extension. One script draws the block in the chat; others turn lines into cells or add bars; one more removes the block from the prompt when you choose "last N replies" or "never". The text of your messages is never changed.
 
-Pictures you choose are stored in your SillyTavern user files. Nothing is sent anywhere else.
+Pictures and font files you choose are stored in your SillyTavern user files. Nothing is sent anywhere else.
 
 Everything is HTML and CSS; there is no JavaScript inside the messages.
 
@@ -72,6 +72,7 @@ Everything is HTML and CSS; there is no JavaScript inside the messages.
 - Lines further than 3000 characters from the opening tag stay plain text.
 - If another regex already handles the same tag, the two will fight. The panel warns you and names it.
 - Glass blur does nothing where SillyTavern has blur switched off, which is the default on phones.
+- Which of the built-in fonts exist depends on the device. Your own font file works everywhere.
 - Before you remove the extension, press **Remove all tags and their regexes** in the Danger zone. Otherwise its regex scripts stay in the Regex list.
 - Group chats are not tested.
 
@@ -113,10 +114,10 @@ The tests need only Node. They check the generated regexes and time them on long
 ## Что настраивается
 
 - **Поведение.** Открытый блок, карточка по нажатию, блок под кнопкой или скрытый. Карточка может показывать сверху первые строки блока или твой текст, а всё остальное прятать до нажатия. Что видит модель: всегда, только в последних N ответах или никогда.
-- **Блок и текст.** Цвет, градиент, скругление, рамка, тень, размытие, шрифт, размер.
+- **Блок и текст.** Цвет, градиент, скругление, рамка, тень, размытие, размер. Шрифты: список встроенных, любой шрифт, который уже есть в таверне или теме (по названию), или свой файл шрифта.
 - **Заголовок.** Первая строка как заголовок: слева или по центру, заглавными, капителью, с линиями по бокам, с украшением.
 - **Строки.** Каждая строка как ячейка, от 1 до 4 в ряду или по ширине текста. `Название: значение` делится на название и значение. Блок в одну строку можно делить по `|`. Полоски для значений вроде `45%` и `199/210`. Название сверху и крупное значение. Ячейки на всю ширину. Подзаголовки. Ячейки, которые открываются по нажатию, например по одной на персонажа.
-- **Картинка или GIF.** Под текстом, внутри блока (слева, справа, сверху) и две наклейки поверх углов.
+- **Картинка или GIF.** Под текстом, плотная или полупрозрачная; внутри блока (слева, справа, сверху); и две наклейки поверх углов.
 - **Эффект.** Дождь, снег, свечение, блик.
 - **Скопировать и поделиться.** Скопировать вид с одного тега на другой, сохранить вид в файл вместе с картинками, загрузить вид из файла.
 - **Опасная зона.** Размер самой панели и кнопки сброса.
@@ -142,7 +143,7 @@ HP: current/max
 
 Sable Looks пишет обычные глобальные регексы с именами `Sable Looks: <tag> …`. Их видно в расширении Regex. Один рисует блок в чате, остальные превращают строки в ячейки и добавляют полоски, ещё один убирает блок из запроса, если выбрано «последние N ответов» или «никогда». Текст сообщений не меняется.
 
-Выбранные картинки хранятся в пользовательских файлах твоей SillyTavern. Больше никуда ничего не отправляется.
+Выбранные картинки и файлы шрифтов хранятся в пользовательских файлах твоей SillyTavern. Больше никуда ничего не отправляется.
 
 Всё сделано на HTML и CSS, JavaScript внутри сообщений нет.
 
@@ -155,5 +156,6 @@ Sable Looks пишет обычные глобальные регексы с и�
 - Строки дальше 3000 символов от открывающего тега остаются обычным текстом.
 - Если тот же тег уже обрабатывает чужой регекс, они будут конфликтовать. Панель предупредит и назовёт его.
 - Размытие не работает там, где в SillyTavern выключен blur, а на телефонах он выключен по умолчанию.
+- Какие из встроенных шрифтов есть, зависит от устройства. Свой файл шрифта работает везде.
 - Перед удалением расширения нажми **Удалить все теги и их регексы** в опасной зоне. Иначе его регексы останутся в списке Regex.
 - Групповые чаты не проверялись.
