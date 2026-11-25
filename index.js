@@ -1,7 +1,7 @@
 import { DEF, OWNER, OLD_OWNERS, ORNAMENTS, GENERATION, cleanName, buildScripts, applyDisplay } from './gen.js';
 import { LANGUAGES, makeT, resolveLanguage } from './i18n.js';
 
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 const KEY = 'sable_looks';
 const OLD_KEYS = ['tag_looks'];
 const UI_DEF = { fontSize: 13, lang: 'auto' };
@@ -112,7 +112,23 @@ function renderPreview() {
     const w = root.querySelector('.sl-warn'), r = t ? rivals(t.name) : [];
     w.hidden = !r.length;
     w.textContent = r.length ? T('Another regex already handles <{name}>: {list}. Turn it off there, or the two will fight.', { name: t.name, list: r.join(', ') }) : '';
+    showTips();
     root.querySelector('.sl-hood').innerHTML = st.tags.flatMap(buildScripts).map(sc => `<li>${esc(sc.scriptName)}</li>`).join('') || `<li>${esc(T('nothing yet'))}</li>`;
+}
+
+/** Says why a knob seems to do nothing, while it does nothing. Glass blur only shows through the see-through parts of a block. */
+function showTips() {
+    const el = root.querySelector('[data-tip=blur]'), t = cur();
+    if (!el || !t) return;
+    const s = { ...DEF, ...t.s };
+    let text = '';
+    if (s.blur > 0 && s.mode !== 'hide') {
+        if (document.body.classList.contains('no-blur')) text = 'Blur is switched off in this tavern (User Settings, "No Blur Effect"), so glass blur does nothing here.';
+        else if (s.img && s.imgAlpha >= 100) text = 'The blur is hidden behind the solid picture. Lower "How solid the picture is" in the picture group to see it.';
+        else if (!s.img && s.alpha >= 100) text = 'The blur is hidden behind the solid colour. Lower "Opacity" to see it.';
+    }
+    el.textContent = T(text);
+    el.hidden = !text;
 }
 
 function renderChips() {
@@ -144,6 +160,7 @@ const SECTIONS = [
         ['bg1', 'color', 'Colour'], ['grad', 'check', 'Gradient'], ['bg2', 'color', 'Second colour'], ['angle', 'range', 'Angle', 0, 360],
         ['alpha', 'range', 'Opacity', 0, 100], ['radius', 'range', 'Corners', 0, 40], ['bw', 'range', 'Frame width', 0, 6], ['bc', 'color', 'Frame colour'],
         ['shadow', 'range', 'Shadow', 0, 60], ['blur', 'range', 'Glass blur', 0, 20], ['pad', 'range', 'Padding', 4, 40],
+        ['blur', 'tip'],
     ]],
     ['Text', [
         ['font', 'select', 'Font', [['inherit', 'Same as the chat'], ['Georgia, serif', 'Serif'], ['system-ui, sans-serif', 'Sans'], ['ui-monospace, monospace', 'Mono'], ['cursive', 'Handwritten'],
@@ -212,6 +229,7 @@ function renderEditor() {
         if (type === 'select') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><select class="text_pole" data-k="${k}">${a.map(([val, txt]) => `<option value="${esc(val)}" ${val === v ? 'selected' : ''}>${esc(T(txt))}</option>`).join('')}</select></div>`;
         if (type === 'seg') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-seg" data-k="${k}">${a.map(([val, txt]) => `<button type="button" class="menu_button ${val === v ? 'sl-on' : ''}" data-v="${esc(val)}">${esc(T(txt))}</button>`).join('')}</div></div>`;
         if (type === 'note') return `<p class="sl-hint sl-full">${label}</p>`;
+        if (type === 'tip') return `<p class="sl-hint sl-tip sl-full" data-tip="${k}" hidden></p>`;
         if (type === 'file') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-seg"><button type="button" class="menu_button" data-act="pick"><i class="fa-solid fa-image" aria-hidden="true"></i> ${esc(T(v ? 'Choose another file' : 'Choose a file'))}</button>${v ? `<button type="button" class="menu_button" data-act="noimg" data-for="${k}">${esc(T('Remove'))}</button>` : ''}<input type="file" accept="${a || 'image/*'}" data-k="${k}" hidden></div><small class="sl-hint" data-status="${k}">${esc(T(v ? (k === 'fontFile' ? 'A font file is set.' : 'A picture is set.') : FILE_HINTS[k] || ''))}</small></div>`;
         return '';
     }).join(''), `data-si="${si}" ${openSecs[si] ? 'open' : ''}`)).join('') + shareGroup(t);

@@ -1,6 +1,6 @@
 {
     "name": "sable-looks",
-    "version": "0.8.0",
+    "version": "0.8.1",
     "private": true,
     "type": "module",
     "description": "A no-code editor for the look of tagged blocks in SillyTavern replies",

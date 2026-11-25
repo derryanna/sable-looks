@@ -69,6 +69,9 @@ const RU = {
     'Frame colour': 'Цвет рамки',
     'Shadow': 'Тень',
     'Glass blur': 'Размытие стекла',
+    'Blur is switched off in this tavern (User Settings, "No Blur Effect"), so glass blur does nothing here.': 'Размытие выключено в этой таверне (User Settings, «No Blur Effect»), поэтому здесь оно не работает.',
+    'The blur is hidden behind the solid picture. Lower "How solid the picture is" in the picture group to see it.': 'Размытие спрятано за плотной картинкой. Убавь «Плотность картинки» в группе «Картинка или GIF», и оно появится.',
+    'The blur is hidden behind the solid colour. Lower "Opacity" to see it.': 'Размытие спрятано за плотным цветом. Убавь «Плотность», и оно появится.',
     'Padding': 'Отступ внутри',
 
     // text and title
