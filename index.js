@@ -1,0 +1,431 @@
+import { DEF, OWNER, OLD_OWNERS, ORNAMENTS, GENERATION, cleanName, buildScripts, applyDisplay } from './gen.js';
+import { LANGUAGES, makeT, resolveLanguage } from './i18n.js';
+
+const VERSION = '0.7.2';
+const KEY = 'sable_looks';
+const OLD_KEYS = ['tag_looks'];
+const UI_DEF = { fontSize: 13, lang: 'auto' };
+const ARM_MS = 4000;
+const ctx = () => globalThis.SillyTavern.getContext();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const PROSE = ['The lamp hums. Somewhere below, a door closes.',
+    'A clock ticks on the shelf, slow and even.'];
+
+let st;                 // { tags: [{ name, sample, s }], active, ui }
+let root;               // panel element
+let styleTools = null;  // the tavern's own style scoping, for an honest preview
+let delArmed = false;
+let T = text => text; // menu text in the chosen language
+const setLanguage = () => { T = makeT(resolveLanguage(st.ui.lang)); };
+const openState = {};
+const openSecs = { 1: true };
+
+const cur = () => st.tags[st.active];
+const mine = sc => typeof sc?.id === 'string' && [OWNER, ...OLD_OWNERS].some(o => sc.id.startsWith(o + '-'));
+const old = sc => typeof sc?.id === 'string' && OLD_OWNERS.some(o => sc.id.startsWith(o + '-'));
+const regexList = () => { const c = ctx(); return c.extensionSettings.regex = Array.isArray(c.extensionSettings.regex) ? c.extensionSettings.regex : []; };
+
+function load() {
+    const all = ctx().extensionSettings;
+    let moved = false;
+    for (const k of OLD_KEYS) {
+        if (all[k] && !all[KEY]) { all[KEY] = all[k]; moved = true; }
+        if (all[k]) { delete all[k]; moved = true; }
+    }
+    if (!all[KEY] || !Array.isArray(all[KEY].tags)) all[KEY] = { tags: [], active: 0 };
+    st = all[KEY];
+    st.ui = { ...UI_DEF, ...(st.ui || {}) };
+    if (!LANGUAGES.includes(st.ui.lang)) st.ui.lang = 'auto';
+    setLanguage();
+    st.active = Math.min(Math.max(0, st.active | 0), Math.max(0, st.tags.length - 1));
+    // Scripts written under the earlier name, or by an earlier and slower generator, are rewritten once.
+    if (regexList().some(old) || (st.gen !== GENERATION && regexList().some(mine))) { writeScripts(); moved = true; }
+    if (st.gen !== GENERATION) { st.gen = GENERATION; moved = true; }
+    if (moved) save();
+}
+const save = () => ctx().saveSettingsDebounced();
+
+function writeScripts() {
+    const list = regexList();
+    for (let i = list.length - 1; i >= 0; i--) if (mine(list[i])) list.splice(i, 1);
+    list.push(...st.tags.flatMap(buildScripts));
+}
+
+/** Last time this tag was written in the open chat, or nothing. */
+function fromChat(name) {
+    const n = name.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
+    const re = new RegExp(`<${n}>\\s*([\\s\\S]*?)\\s*<\\/${n}>`, 'i');
+    const chat = ctx().chat || [];
+    for (let i = chat.length - 1; i >= 0; i--) {
+        const m = typeof chat[i]?.mes === 'string' && chat[i].mes.match(re);
+        if (m && m[1]) return m[1];
+    }
+    return '';
+}
+
+/** Other regex scripts that already handle this tag (they would fight with ours). */
+function rivals(name) {
+    const c = ctx(), needle = ('<' + name).toLowerCase(), found = [];
+    const look = list => (Array.isArray(list) ? list : []).forEach(sc => {
+        if (!sc || mine(sc) || sc.disabled) return;
+        if (String(sc.findRegex || '').toLowerCase().replace(/\\/g, '').includes(needle)) found.push(sc.scriptName || 'unnamed');
+    });
+    try { look(c.extensionSettings.regex); } catch { /* not there */ }
+    try { look(c.chatCompletionSettings?.extensions?.regex_scripts); } catch { /* not there */ }
+    try { look(c.characters?.[c.characterId]?.data?.extensions?.regex_scripts); } catch { /* not there */ }
+    return [...new Set(found)];
+}
+
+/** Cleans generated HTML the same way the tavern cleans a chat message. */
+function clean(html) {
+    const P = globalThis.SillyTavern.libs.DOMPurify;
+    if (styleTools) {
+        html = styleTools.encodeStyleTags(html);
+        html = P.sanitize(html, { MESSAGE_SANITIZE: true, ADD_TAGS: ['custom-style'] });
+        return styleTools.decodeStyleTags(html, { prefix: '#sable_looks .sl-preview ' });
+    }
+    return P.sanitize(html, { MESSAGE_SANITIZE: true });
+}
+
+function renderPreview() {
+    const box = root.querySelector('.sl-preview');
+    box.querySelectorAll('details').forEach((d, i) => { openState[d.dataset.k || i] = d.open; });
+    let html = '';
+    st.tags.forEach((t, i) => {
+        const s = { ...DEF, ...t.s };
+        const piece = s.mode === 'hide'
+            ? `<div class="sl-ghost">${esc(T('<{name}> is hidden in chat', { name: t.name }))}</div>`
+            : clean(applyDisplay(t, `<${t.name}>${t.sample || t.name}</${t.name}>`));
+        html += `<div data-b="${i}">${piece}</div>`;
+        if (i > 0 && PROSE[i - 1]) html += `<p>${esc(T(PROSE[i - 1]))}</p>`;
+    });
+    if (!st.tags.length) html = `<p>${esc(T(PROSE[0]))}</p>`;
+    box.innerHTML = html;
+    box.querySelectorAll('details').forEach((d, i) => { d.dataset.k = String(i); if (openState[i]) d.open = true; });
+
+    const t = cur(), note = root.querySelector('.sl-note');
+    note.textContent = !t ? '' : T({
+        keep: 'The model always sees <{name}>',
+        depth: 'The model sees <{name}> only in the last {n} replies',
+        cut: 'The model never sees <{name}>',
+    }[t.s.model] || '', { name: t.name, n: t.s.depth });
+    const w = root.querySelector('.sl-warn'), r = t ? rivals(t.name) : [];
+    w.hidden = !r.length;
+    w.textContent = r.length ? T('Another regex already handles <{name}>: {list}. Turn it off there, or the two will fight.', { name: t.name, list: r.join(', ') }) : '';
+    root.querySelector('.sl-hood').innerHTML = st.tags.flatMap(buildScripts).map(sc => `<li>${esc(sc.scriptName)}</li>`).join('') || `<li>${esc(T('nothing yet'))}</li>`;
+}
+
+function renderChips() {
+    root.querySelector('.sl-chips').innerHTML = st.tags.map((t, i) =>
+        `<button type="button" class="sl-chip ${i === st.active ? 'sl-on' : ''}" data-i="${i}">&lt;${esc(t.name)}&gt;</button>`).join('');
+}
+
+const CORNERS = [['tl', 'Top left'], ['tr', 'Top right'], ['bl', 'Bottom left'], ['br', 'Bottom right']];
+const PICTURE_KEYS = ['img', 'pic', 'stk1', 'stk2'];
+const FILE_HINTS = {
+    pic: 'An icon, a portrait or a GIF shown next to the text.',
+    img: 'A photo, a drawing or an animated GIF behind the text.',
+    stk1: 'A picture pinned over a corner of the box, like a flower or a ribbon. One with a see-through background looks best.',
+    stk2: 'A second one for another corner.',
+};
+
+const SECTIONS = [
+    ['What the model wrote (sample)', [['sample', 'text']]],
+    ['Behaviour', [
+        ['mode', 'seg', 'In chat', [['open', 'Open box'], ['card', 'Card, opens on tap'], ['fold', 'Folded under a button'], ['hide', 'Hidden']]],
+        ['label', 'input', 'Button text'],
+        ['model', 'seg', 'Model sees', [['keep', 'Always'], ['depth', 'Last N replies'], ['cut', 'Never']]],
+        ['depth', 'range', 'N replies', 1, 20],
+    ]],
+    ['Box', [
+        ['bg1', 'color', 'Colour'], ['grad', 'check', 'Gradient'], ['bg2', 'color', 'Second colour'], ['angle', 'range', 'Angle', 0, 360],
+        ['alpha', 'range', 'Opacity', 0, 100], ['radius', 'range', 'Corners', 0, 40], ['bw', 'range', 'Frame width', 0, 6], ['bc', 'color', 'Frame colour'],
+        ['shadow', 'range', 'Shadow', 0, 60], ['blur', 'range', 'Glass blur', 0, 20], ['pad', 'range', 'Padding', 4, 40],
+    ]],
+    ['Text', [
+        ['font', 'select', 'Font', [['Georgia, serif', 'Serif'], ['system-ui, sans-serif', 'Sans'], ['ui-monospace, monospace', 'Mono'], ['cursive', 'Handwritten']]],
+        ['size', 'range', 'Size', 10, 28], ['color', 'color', 'Colour'],
+    ]],
+    ['Title', [
+        ['titleOn', 'check', 'First line is a title'], ['titleColor', 'color', 'Colour'], ['titleSize', 'range', 'Size', 12, 40],
+        ['titleUp', 'check', 'In capitals'], ['titleCaps', 'check', 'Small caps'], ['titleRules', 'check', 'Thin lines at the sides'],
+        ['titleAlign', 'seg', 'Place', [['left', 'Left'], ['center', 'Centre']]],
+        ['titleOrn', 'seg', 'Ornament', [['none', 'None'], ...ORNAMENTS.map(o => [o, o])]],
+    ]],
+    ['Lines', [
+        ['cells', 'check', 'Each line is a cell'], ['cellBox', 'check', 'Boxes around cells'],
+        ['cellFit', 'seg', 'Cell width', [['grid', 'Equal columns'], ['fit', 'Fit the text']]],
+        ['cols', 'range', 'Cells in a row', 1, 4], ['kv', 'check', 'Split "Label: value"'],
+        ['pipe', 'check', 'Also split by |'], ['heads', 'check', 'Sub-headings'],
+        ['cellTap', 'check', 'Cells open on tap'],
+        ['cells', 'note', 'Write one thing per line, like "STR: 17". The part before the colon goes left, the rest goes right. The title line stays a title. A sub-heading is a line like "Attributes:" or "# Attributes".'],
+        ['cellStyle', 'seg', 'Inside a cell', [['row', 'Label left, value right'], ['stack', 'Label on top, big value']]],
+        ['bigSize', 'range', 'Big value size', 14, 48], ['bars', 'check', 'Bars for 45% and 199/210'],
+        ['barColor', 'color', 'Bar colour'],
+        ['wide', 'input', 'Cells that take a whole row', 'their labels, e.g. Location, Outfit'],
+        ['cells', 'note', 'Bars, big values and whole-row cells need "Each line is a cell".'],
+        ['cells', 'note', '"Cells open on tap" shows only the label, for example a name; a tap opens the rest. It needs "Split Label: value".'],
+    ]],
+    ['Picture or GIF', [
+        ['pic', 'file', 'Inside the block'],
+        ['picPos', 'seg', 'Where', [['left', 'Left'], ['right', 'Right'], ['top', 'On top']]],
+        ['picSize', 'range', 'Size', 24, 200],
+        ['picShape', 'seg', 'Shape', [['square', 'Square'], ['round', 'Rounded'], ['circle', 'Circle']]],
+        ['img', 'file', 'Behind the text'],
+        ['fit', 'seg', 'Placement', [['cover', 'Fill'], ['contain', 'Whole'], ['tile', 'Tile']]],
+        ['dark', 'range', 'Darken it', 0, 90],
+        ['tex', 'seg', 'Texture on top', [['none', 'None'], ['dots', 'Dots'], ['grid', 'Grid'], ['stripes', 'Stripes']]],
+        ['stk1', 'file', 'Corner sticker 1'],
+        ['stk1Pos', 'seg', 'Corner', CORNERS], ['stk1Size', 'range', 'Size', 24, 160],
+        ['stk2', 'file', 'Corner sticker 2'],
+        ['stk2Pos', 'seg', 'Corner', CORNERS], ['stk2Size', 'range', 'Size', 24, 160],
+    ]],
+    ['Effect', [
+        ['fx', 'seg', 'Effect', [['none', 'None'], ['rain', 'Rain'], ['snow', 'Snow'], ['glow', 'Glow'], ['shimmer', 'Shimmer']]],
+        ['fxStr', 'range', 'Strength', 5, 100], ['fxSpd', 'range', 'Speed', 0, 100], ['fxColor', 'color', 'Glow colour'],
+    ]],
+];
+
+const group = (title, body, attrs = '', cls = '') => `<details class="sl-group ${cls}" ${attrs}><summary>${esc(T(title))}</summary><div class="sl-body">${body}</div></details>`;
+
+function renderEditor() {
+    const t = cur(), ed = root.querySelector('.sl-editor');
+    root.querySelector('.sl-foot').hidden = !t;
+    if (!t) { ed.innerHTML = `<p class="sl-hint sl-full">${esc(T('No tags yet. Type the name of a tag from your preset above, for example plan.'))}</p>`; return; }
+    ed.innerHTML = SECTIONS.map(([title, items], si) => group(title, items.map(([k, type, rawLabel, a, b]) => {
+        const label = esc(T(rawLabel || ''));
+        const v = k === 'sample' ? (t.sample || '') : ({ ...DEF, ...t.s })[k];
+        if (type === 'text') return `<textarea class="text_pole sl-sample sl-full" data-k="sample">${esc(v)}</textarea><p class="sl-hint sl-full">${esc(T('First line = title, the rest = body. Only for this preview: in chat the real reply is used.'))}</p><button type="button" class="menu_button sl-full" data-act="fromchat">${esc(T('Take from the last reply'))}</button>`;
+        if (type === 'input') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><input class="text_pole" type="text" data-k="${k}" value="${esc(v)}" placeholder="${esc(a ? T(a) : t.name)}"></div>`;
+        if (type === 'color') return `<div class="sl-row sl-pair"><label>${label}</label><input type="color" data-k="${k}" value="${esc(v)}"></div>`;
+        if (type === 'check') return `<div class="sl-row sl-pair"><label>${label}</label><input type="checkbox" data-k="${k}" ${v ? 'checked' : ''}></div>`;
+        if (type === 'range') return `<div class="sl-row sl-range"><label>${label}</label><input type="range" data-k="${k}" min="${a}" max="${b}" value="${esc(v)}"><output>${esc(v)}</output></div>`;
+        if (type === 'select') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><select class="text_pole" data-k="${k}">${a.map(([val, txt]) => `<option value="${esc(val)}" ${val === v ? 'selected' : ''}>${esc(T(txt))}</option>`).join('')}</select></div>`;
+        if (type === 'seg') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-seg" data-k="${k}">${a.map(([val, txt]) => `<button type="button" class="menu_button ${val === v ? 'sl-on' : ''}" data-v="${esc(val)}">${esc(T(txt))}</button>`).join('')}</div></div>`;
+        if (type === 'note') return `<p class="sl-hint sl-full">${label}</p>`;
+        if (type === 'file') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-seg"><button type="button" class="menu_button" data-act="pick"><i class="fa-solid fa-image" aria-hidden="true"></i> ${esc(T(v ? 'Choose another file' : 'Choose a file'))}</button>${v ? `<button type="button" class="menu_button" data-act="noimg" data-for="${k}">${esc(T('Remove'))}</button>` : ''}<input type="file" accept="image/*" data-k="${k}" hidden></div><small class="sl-hint" data-status="${k}">${esc(T(v ? 'A picture is set.' : FILE_HINTS[k] || ''))}</small></div>`;
+        return '';
+    }).join(''), `data-si="${si}" ${openSecs[si] ? 'open' : ''}`)).join('') + shareGroup(t);
+}
+
+/** Copy a look from another tag, or carry one between taverns as a file. */
+function shareGroup(t) {
+    const others = st.tags.filter(x => x !== t);
+    const copy = others.length
+        ? `<div class="sl-row sl-stack sl-full"><label>${esc(T('Copy the look from another tag'))}</label><div class="sl-seg"><select class="text_pole sl-copy-from">${others.map(x => `<option value="${esc(x.name)}">&lt;${esc(x.name)}&gt;</option>`).join('')}</select><button type="button" class="menu_button" data-act="copylook">${esc(T('Copy'))}</button></div></div>`
+        : `<p class="sl-hint sl-full">${esc(T('Add a second tag and you can copy a look from one to the other.'))}</p>`;
+    return group('Copy and share', `${copy}
+        <div class="sl-row sl-stack sl-full"><label>${esc(T('As a file, to keep it or pass it on'))}</label><div class="sl-seg"><button type="button" class="menu_button" data-act="savelook">${esc(T('Save this look to a file'))}</button><button type="button" class="menu_button" data-act="loadlook">${esc(T('Load a look'))}</button><input type="file" accept="application/json,.json" data-k="lookfile" hidden></div>
+        <small class="sl-hint" data-status="look">${esc(T('The file carries the pictures too. Loading replaces the look of <{name}>.', { name: t.name }))}</small></div>`,
+    `data-si="share" ${openSecs.share ? 'open' : ''}`);
+}
+
+function applyUi() {
+    root.style.setProperty('--sl-fs', `${Math.min(18, Math.max(9, Number(st.ui.fontSize) || UI_DEF.fontSize))}px`);
+    const r = root.querySelector('[data-ui=fontSize]');
+    if (r) { r.value = st.ui.fontSize; r.nextElementSibling.textContent = st.ui.fontSize; }
+}
+
+function setDirty(on) {
+    const b = root.querySelector('[data-act=apply]');
+    b.classList.toggle('sl-dirty', on);
+    b.textContent = T(on ? 'Save & apply to chat' : 'Saved');
+}
+function armDel(on) { delArmed = on; root.querySelector('[data-act=del]').textContent = T(on ? 'Tap again to delete' : 'Delete this tag'); }
+function all(changed = true) { renderChips(); renderEditor(); renderPreview(); if (changed) { save(); setDirty(true); } }
+function showActive() {
+    const m = root.querySelector('.sl-preview'), el = m.querySelector(`[data-b="${st.active}"]`);
+    if (el) m.scrollTop = el.offsetTop - 8;
+}
+
+/** Writes our regex scripts into the tavern's global list and redraws the chat. */
+async function apply() {
+    const c = ctx();
+    writeScripts();
+    c.saveSettingsDebounced();
+    setDirty(false);
+    try { if (c.chatId || c.getCurrentChatId?.()) await c.reloadCurrentChat(); } catch (e) { console.warn('[Sable Looks] chat redraw failed', e); }
+}
+
+function addTag() {
+    const inp = root.querySelector('.sl-new'), name = cleanName(inp.value);
+    if (!name) { inp.focus(); return; }
+    const at = st.tags.findIndex(t => t.name.toLowerCase() === name.toLowerCase());
+    if (at >= 0) st.active = at;
+    else {
+        st.tags.push({ name, sample: fromChat(name) || `${name[0].toUpperCase() + name.slice(1)}\n${T('First line of the block')}\n${T('Second line')}`, s: { ...DEF } });
+        st.active = st.tags.length - 1;
+    }
+    inp.value = ''; armDel(false); all(at < 0); showActive();
+}
+
+const PICTURE_TYPES = { png: 'png', jpeg: 'jpg', jpg: 'jpg', webp: 'webp', gif: 'gif', avif: 'avif' };
+const readAsDataUrl = blob => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(blob); });
+let uploadCount = 0;
+
+/** Stores a picture given as a data address on this tavern and returns its path. */
+async function uploadDataUrl(dataUrl) {
+    const m = /^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+    if (!m) throw new Error('not a picture');
+    const name = `sable-looks-${Date.now()}-${++uploadCount}.${PICTURE_TYPES[m[1]]}`;
+    const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name, data: m[2] }) });
+    if (!res.ok) throw new Error('upload ' + res.status);
+    const path = String((await res.json()).path || '').replace(/\\/g, '/');
+    return path.startsWith('/') ? path : '/' + path;
+}
+const uploadPicture = async file => uploadDataUrl(await readAsDataUrl(file));
+
+function copyLook(fromName) {
+    const from = st.tags.find(x => x.name === fromName), t = cur();
+    if (!from || !t || from === t) return;
+    t.s = { ...DEF, ...JSON.parse(JSON.stringify(from.s)), label: t.s.label || '' };
+}
+
+/** The current tag's look as a file, with its pictures inside, so it works on another tavern. */
+async function exportLook() {
+    const t = cur(), look = { ...DEF, ...t.s }, pictures = {};
+    for (const k of PICTURE_KEYS) {
+        if (!look[k]) continue;
+        try { const r = await fetch(look[k]); if (r.ok) pictures[k] = await readAsDataUrl(await r.blob()); } catch { /* the look is saved without this picture */ }
+        look[k] = '';
+    }
+    const file = { app: 'sable-looks', format: 1, name: t.name, sample: t.sample || '', look, pictures };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }));
+    a.download = `sable-look-${t.name.replace(/[^\w-]+/g, '_') || 'tag'}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/** Reads a look file. Only known settings of the right kind are taken; pictures are stored on this tavern. */
+async function importLook(file) {
+    if (file.size > 40 * 1024 * 1024) throw new Error('too large');
+    const data = JSON.parse(await file.text());
+    if (data?.app !== 'sable-looks' || typeof data.look !== 'object' || !data.look) throw new Error('not a look file');
+    const s = { ...DEF };
+    for (const k of Object.keys(DEF)) if (typeof data.look[k] === typeof DEF[k] && !PICTURE_KEYS.includes(k)) s[k] = data.look[k];
+    for (const k of PICTURE_KEYS) {
+        const pic = data.pictures?.[k];
+        if (typeof pic === 'string') { try { s[k] = await uploadDataUrl(pic); } catch { /* skip a picture that is not a picture */ } }
+    }
+    const t = cur();
+    s.label = t.s.label || '';
+    t.s = s;
+}
+
+const DANGER = {
+    look: () => { const t = cur(); if (t) t.s = { ...DEF }; },
+    tags: () => { st.tags.length = 0; st.active = 0; },
+    all: () => { st.tags.length = 0; st.active = 0; st.ui = { ...UI_DEF }; },
+};
+async function danger(button) {
+    if (button.dataset.armed !== '1') {
+        button.dataset.armed = '1';
+        button.textContent = T('Sure? Press again');
+        setTimeout(() => { if (button.isConnected && button.dataset.armed === '1') { button.dataset.armed = '0'; button.textContent = button.dataset.label; } }, ARM_MS);
+        return;
+    }
+    const what = button.dataset.danger;
+    DANGER[what]?.();
+    // A full reset can change the menu language and redraw the panel: find the button again.
+    if (what === 'all') { setLanguage(); drawShell(); root.querySelector('.sl-danger').open = true; }
+    const fresh = root.querySelector(`[data-danger="${what}"]`);
+    fresh.dataset.armed = '0';
+    fresh.textContent = T('Done');
+    setTimeout(() => { if (fresh.isConnected) fresh.textContent = fresh.dataset.label; }, 1500);
+    armDel(false); applyUi(); all(); await apply();
+}
+
+function wire() {
+    root.querySelector('.sl-chips').addEventListener('click', e => {
+        const b = e.target.closest('.sl-chip'); if (!b) return;
+        st.active = +b.dataset.i; armDel(false); all(false); save(); showActive();
+    });
+    root.querySelector('[data-act=add]').addEventListener('click', addTag);
+    root.querySelector('.sl-new').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } });
+
+    const ed = root.querySelector('.sl-editor');
+    ed.addEventListener('input', e => {
+        const el = e.target, k = el.dataset.k, t = cur(); if (!k || !t || el.type === 'file') return;
+        if (k === 'sample') t.sample = el.value;
+        else if (el.type === 'checkbox') t.s[k] = el.checked;
+        else if (el.type === 'range') { t.s[k] = +el.value; el.nextElementSibling.textContent = el.value; }
+        else t.s[k] = el.value;
+        renderPreview(); save(); if (k !== 'sample') setDirty(true);
+    });
+    ed.addEventListener('change', async e => {
+        const el = e.target; if (el.type !== 'file' || !el.files[0]) return;
+        if (el.dataset.k === 'lookfile') {
+            const note = ed.querySelector('[data-status=look]');
+            try { await importLook(el.files[0]); openSecs.share = true; all(); ed.querySelector('[data-status=look]').textContent = T('Loaded. Press "Save & apply to chat" to see it in chat.'); }
+            catch (err) { console.warn('[Sable Looks] look file not loaded', err); if (note) note.textContent = T('Could not read this file. It has to be a look saved from Sable Looks.'); }
+            return;
+        }
+        const k = el.dataset.k, status = ed.querySelector(`[data-status=${k}]`);
+        try { if (status) status.textContent = T('Uploading…'); cur().s[k] = await uploadPicture(el.files[0]); all(); }
+        catch (err) { console.warn('[Sable Looks] picture upload failed', err); if (status) status.textContent = T('Could not upload this file.'); }
+    });
+    ed.addEventListener('click', e => {
+        const sb = e.target.closest('.sl-seg [data-v]');
+        if (sb) { cur().s[sb.parentElement.dataset.k] = sb.dataset.v; all(); return; }
+        const actBtn = e.target.closest('[data-act]'), act = actBtn?.dataset.act;
+        if (act === 'pick') actBtn.parentElement.querySelector('input[type=file]').click();
+        if (act === 'noimg') { cur().s[actBtn.dataset.for] = ''; all(); }
+        if (act === 'copylook') { copyLook(ed.querySelector('.sl-copy-from')?.value); openSecs.share = true; all(); }
+        if (act === 'loadlook') ed.querySelector('input[data-k=lookfile]').click();
+        if (act === 'savelook') exportLook().catch(err => { console.warn('[Sable Looks] look not saved', err); const n = ed.querySelector('[data-status=look]'); if (n) n.textContent = T('Could not save the file.'); });
+        if (act === 'fromchat') {
+            const got = fromChat(cur().name);
+            if (got) { cur().sample = got; all(false); save(); }
+            else globalThis.toastr?.info(T('No <{name}> in the open chat yet', { name: cur().name }), 'Sable Looks');
+        }
+    });
+    ed.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.si != null) openSecs[d.dataset.si] = d.open; }, true);
+
+    root.querySelector('[data-act=apply]').addEventListener('click', apply);
+    root.querySelector('[data-act=del]').addEventListener('click', async () => {
+        if (!cur()) return;
+        if (!delArmed) { armDel(true); return; }
+        st.tags.splice(st.active, 1); st.active = Math.max(0, st.active - 1); armDel(false); all(); await apply();
+    });
+    root.querySelector('[data-ui=fontSize]').addEventListener('input', e => { st.ui.fontSize = +e.target.value; applyUi(); save(); });
+    root.querySelector('[data-ui=lang]').addEventListener('change', e => { st.ui.lang = LANGUAGES.includes(e.target.value) ? e.target.value : 'auto'; setLanguage(); save(); const dirty = root.querySelector('[data-act=apply]').classList.contains('sl-dirty'); drawShell(); setDirty(dirty); });
+    root.querySelector('.sl-danger').addEventListener('click', e => { const b = e.target.closest('[data-danger]'); if (b) danger(b); });
+}
+
+/** Draws everything under the panel's header. Called at start and again when the menu language changes. */
+function drawShell() {
+    const dangerBtn = (what, label) => `<button type="button" class="menu_button sl-danger-btn" data-danger="${what}" data-label="${esc(T(label))}">${esc(T(label))}</button>`;
+    root.querySelector('.inline-drawer-content').innerHTML = `
+  <div class="sl-stage"><div class="sl-stage-cap"></div><div class="sl-preview"></div><div class="sl-note"></div></div>
+  <div class="sl-warn" hidden></div>
+  <div class="sl-chips"></div>
+  <div class="sl-addrow"><input class="text_pole sl-new" type="text" placeholder="${esc(T('tag name from your preset, e.g. plan'))}" maxlength="40"><button type="button" class="menu_button" data-act="add">${esc(T('+ Add tag'))}</button></div>
+  <div class="sl-editor"></div>
+  <div class="sl-foot"><button type="button" class="menu_button sl-main" data-act="apply">${esc(T('Saved'))}</button><button type="button" class="menu_button" data-act="del">${esc(T('Delete this tag'))}</button></div>
+  <div class="sl-row sl-stack sl-lang"><label>${esc(T('Menu language'))}</label><select class="text_pole" data-ui="lang">${[['auto', T('Same as the tavern')], ['ru', 'Русский'], ['en', 'English']].map(([v, txt]) => `<option value="${v}" ${st.ui.lang === v ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></div>
+  ${group('Under the hood', `<ul class="sl-hood sl-full"></ul><p class="sl-hint sl-full">${esc(T('These are ordinary regex scripts. You can see them in the Regex extension after "Save & apply".'))}</p>`)}
+  ${group('Danger zone', `<div class="sl-row sl-range sl-full"><label>${esc(T('Panel size'))}</label><input type="range" data-ui="fontSize" min="9" max="18" value="13"><output>13</output></div><p class="sl-hint sl-full">${esc(T('Makes this whole settings panel smaller or bigger: text, buttons and boxes. It does not touch your blocks in chat.'))}</p><p class="sl-hint sl-full">${esc(T('The buttons below reset at once. It cannot be undone.'))}</p><div class="sl-dangers sl-full">${dangerBtn('look', "Reset this tag's look")}${dangerBtn('tags', 'Remove all tags and their regexes')}${dangerBtn('all', 'Reset all settings')}</div>`, '', 'sl-danger')}
+  <div class="sl-version">Sable Looks ${VERSION}</div>`;
+    delArmed = false;
+    wire();
+    applyUi();
+    all(false);
+}
+
+async function init() {
+    load();
+    try { styleTools = await import('../../../chats.js'); if (!styleTools.encodeStyleTags) styleTools = null; } catch { styleTools = null; }
+    const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
+    if (!host) return;
+    root = document.createElement('div');
+    root.id = 'sable_looks';
+    root.className = 'sl-settings';
+    root.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>Sable Looks</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"></div></div>';
+    host.appendChild(root);
+    drawShell();
+    const c = ctx();
+    c.eventSource?.on?.(c.eventTypes?.CHAT_CHANGED ?? c.event_types?.CHAT_CHANGED, () => { if (root.isConnected) renderPreview(); });
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

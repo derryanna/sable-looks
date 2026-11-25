@@ -1,0 +1,11 @@
+{
+    "name": "sable-looks",
+    "version": "0.7.2",
+    "private": true,
+    "type": "module",
+    "description": "A no-code editor for the look of tagged blocks in SillyTavern replies",
+    "license": "MIT",
+    "scripts": {
+        "test": "node test/gen.test.mjs && node test/perf.mjs --check"
+    }
+}
