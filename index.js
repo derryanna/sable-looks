@@ -1,7 +1,7 @@
 import { DEF, OWNER, OLD_OWNERS, ORNAMENTS, GENERATION, cleanName, buildScripts, applyDisplay } from './gen.js';
 import { LANGUAGES, makeT, resolveLanguage } from './i18n.js';
 
-const VERSION = '0.7.3';
+const VERSION = '0.7.4';
 const KEY = 'sable_looks';
 const OLD_KEYS = ['tag_looks'];
 const UI_DEF = { fontSize: 13, lang: 'auto' };

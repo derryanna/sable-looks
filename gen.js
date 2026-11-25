@@ -3,7 +3,7 @@
 export const OWNER = 'sable-looks';
 export const OLD_OWNERS = ['tag-looks'];
 // Raise this when the generated regexes change: scripts saved by an earlier generation are then rewritten on load.
-export const GENERATION = 3;
+export const GENERATION = 4;
 
 export const DEF = {
     mode: 'open', label: '', cardHead: 'lines', bg1: '#1d1a2e', grad: false, bg2: '#3a2a55', angle: 160, alpha: 100, radius: 14, bw: 1, bc: '#4a4466',
@@ -131,6 +131,10 @@ export function buildCss(tag) {
         out.push(`${c}-in > summary::after{content:"";position:absolute;right:4px;bottom:8px;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}`);
         out.push(`${c}-in[open] > summary::after{transform:rotate(225deg)}`);
         out.push(`${c}-in > ${c}-rest{margin-top:8px}`);
+        // The whole closed card is the button, not just its line of text: an unseen sheet over the box takes the tap.
+        // The box cuts it to its own shape. Once open, only a strip around the top line closes it, so cells inside stay tappable.
+        out.push(`${c}-in:not([open]) > summary::before{content:"";position:absolute;inset:-999px}`);
+        out.push(`${c}-in[open] > summary::before{content:"";position:absolute;left:-999px;right:-999px;top:-14px;bottom:-6px}`);
         // A card with its own text on top: that text looks like the title, and the block's own title goes inside.
         if (s.cardHead === 'label') out.push(`${c}-in > summary > ${c}-title{margin-bottom:0}`, `${c}-in > ${c}-first{font-weight:700;margin-top:8px}`, `${c}-first:empty{display:none}`);
     }

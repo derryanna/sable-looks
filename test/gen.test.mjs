@@ -57,6 +57,14 @@ const tag = (name, s) => ({ name, s: { ...DEF, ...s } });
     assert.deepEqual(cells(cellsToo), [['A', '1'], ['B', '2']]);
     assert.ok(!buildScripts(tag('mind', { mode: 'card', cardHead: 'label', label: '<b>x' }))[0].replaceString.includes('<b>x'), 'the text is escaped');
 }
+// 4c. the whole closed card takes the tap
+{
+    const css = buildScripts(tag('mind', { mode: 'card' }))[0].replaceString;
+    assert.match(css, /\.sl-mind-in:not\(\[open\]\) > summary::before\{content:"";position:absolute;inset:-999px\}/);
+    assert.match(css, /\.sl-mind-in\[open\] > summary::before\{/);
+    assert.match(css, /\.sl-mind\{position:relative;overflow:hidden/, 'the box cuts the sheet to its own shape');
+    assert.ok(!buildScripts(tag('mind', { mode: 'open' }))[0].replaceString.includes('summary::before'));
+}
 // 5. cells off: nothing changes in the old behaviour
 {
     const t = tag('plan', {});
