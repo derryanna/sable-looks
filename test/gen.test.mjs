@@ -45,6 +45,18 @@ const tag = (name, s) => ({ name, s: { ...DEF, ...s } });
     assert.match(untitled, /<summary><div class="sl-scene-line">Forest glade<\/div><\/summary>/);
     assert.deepEqual([...untitled.matchAll(/-v">(.*?)<\/span>/g)].map(m => m[1]), ['21:05 · 9°C', 'Moss: green', 'Rain']);
 }
+// 4b. a card with its own text on top: only that text shows, the whole block opens on tap
+{
+    const t = tag('mind', { mode: 'card', cardHead: 'label', label: 'Thoughts', titleOn: false });
+    const out = strip(applyDisplay(t, 'Before.\n<mind>*One long thought.*\nSecond line.</mind>\nAfter.'));
+    assert.match(out, /<details class="sl-mind-in"><summary><div class="sl-mind-title"><span>Thoughts<\/span><\/div><\/summary><div class="sl-mind-rest">\*One long thought\.\*\nSecond line\.<\/div><\/details>/);
+    assert.ok(out.startsWith('Before.\n') && out.endsWith('\nAfter.'));
+    const titled = strip(applyDisplay(tag('mind', { mode: 'card', cardHead: 'label', label: '' }), '<mind>Heading\nbody</mind>'));
+    assert.match(titled, /<summary><div class="sl-mind-title"><span>mind<\/span><\/div><\/summary><div class="sl-mind-first">Heading<\/div><div class="sl-mind-rest">body<\/div>/);
+    const cellsToo = strip(applyDisplay(tag('mind', { mode: 'card', cardHead: 'label', label: 'People', cells: true, titleOn: false }), '<mind>A: 1\nB: 2</mind>'));
+    assert.deepEqual(cells(cellsToo), [['A', '1'], ['B', '2']]);
+    assert.ok(!buildScripts(tag('mind', { mode: 'card', cardHead: 'label', label: '<b>x' }))[0].replaceString.includes('<b>x'), 'the text is escaped');
+}
 // 5. cells off: nothing changes in the old behaviour
 {
     const t = tag('plan', {});

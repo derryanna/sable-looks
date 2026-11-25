@@ -6,7 +6,7 @@ export const OLD_OWNERS = ['tag-looks'];
 export const GENERATION = 3;
 
 export const DEF = {
-    mode: 'open', label: '', bg1: '#1d1a2e', grad: false, bg2: '#3a2a55', angle: 160, alpha: 100, radius: 14, bw: 1, bc: '#4a4466',
+    mode: 'open', label: '', cardHead: 'lines', bg1: '#1d1a2e', grad: false, bg2: '#3a2a55', angle: 160, alpha: 100, radius: 14, bw: 1, bc: '#4a4466',
     shadow: 20, blur: 0, pad: 16, font: 'Georgia, serif', size: 15, color: '#e8d9cf', titleOn: true, titleUp: false, titleSize: 20,
     titleColor: '#ffffff', img: '', fit: 'cover', dark: 40, pic: '', picPos: 'left', picSize: 64, picShape: 'round',
     titleAlign: 'left', titleOrn: 'none', titleRules: false, titleCaps: false,
@@ -131,6 +131,8 @@ export function buildCss(tag) {
         out.push(`${c}-in > summary::after{content:"";position:absolute;right:4px;bottom:8px;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}`);
         out.push(`${c}-in[open] > summary::after{transform:rotate(225deg)}`);
         out.push(`${c}-in > ${c}-rest{margin-top:8px}`);
+        // A card with its own text on top: that text looks like the title, and the block's own title goes inside.
+        if (s.cardHead === 'label') out.push(`${c}-in > summary > ${c}-title{margin-bottom:0}`, `${c}-in > ${c}-first{font-weight:700;margin-top:8px}`, `${c}-first:empty{display:none}`);
     }
     if (s.mode === 'fold') {
         out.push(`${c}-fold > summary{display:inline-flex;gap:14px;align-items:center;list-style:none;cursor:pointer;background:rgba(127,127,127,.18);padding:9px 16px;border-radius:10px;font-size:14px}`);
@@ -169,7 +171,7 @@ export function buildCss(tag) {
 function headLines(s) {
     const out = [];
     if (s.titleOn) out.push('title');
-    if (s.mode === 'card' && !(s.cells && s.titleOn)) out.push('line');
+    if (s.mode === 'card' && s.cardHead !== 'label' && !(s.cells && s.titleOn)) out.push('line');
     return out;
 }
 
@@ -196,7 +198,12 @@ function shape(tag) {
     if (safeImg(s.img)) lays += `<div class="${c}-lay ${c}-img"></div>`;
     if (TEX[s.tex]) lays += `<div class="${c}-lay ${c}-tex"></div>`;
     if (['rain', 'snow', 'shimmer'].includes(s.fx)) lays += `<div class="${c}-lay ${c}-fx"></div>`;
-    const inner = s.mode === 'card'
+    const own = s.mode === 'card' && s.cardHead === 'label';
+    const ownHead = `<div class="${c}-title">${orn}<span>${esc(s.label || tag.name)}</span>${orn}</div>`;
+    const first = parts.includes('title') ? `<div class="${c}-first">$${parts.indexOf('title') + 1}</div>` : '';
+    const inner = own
+        ? `<details class="${c}-in"><summary>${ownHead}</summary>${first}${g('rest')}</details>`
+        : s.mode === 'card'
         ? `<details class="${c}-in"><summary>${g('title')}${g('line')}</summary>${g('rest')}</details>`
         : `<div class="${c}-in">${g('title')}${g('rest')}</div>`;
     const withPic = safeImg(s.pic) ? `<div class="${c}-flex"><div class="${c}-pic"></div><div class="${c}-main">${inner}</div></div>` : inner;

@@ -1,7 +1,7 @@
 import { DEF, OWNER, OLD_OWNERS, ORNAMENTS, GENERATION, cleanName, buildScripts, applyDisplay } from './gen.js';
 import { LANGUAGES, makeT, resolveLanguage } from './i18n.js';
 
-const VERSION = '0.7.2';
+const VERSION = '0.7.3';
 const KEY = 'sable_looks';
 const OLD_KEYS = ['tag_looks'];
 const UI_DEF = { fontSize: 13, lang: 'auto' };
@@ -134,6 +134,8 @@ const SECTIONS = [
     ['Behaviour', [
         ['mode', 'seg', 'In chat', [['open', 'Open box'], ['card', 'Card, opens on tap'], ['fold', 'Folded under a button'], ['hide', 'Hidden']]],
         ['label', 'input', 'Button text'],
+        ['cardHead', 'seg', 'On top of a card', [['lines', 'First lines of the block'], ['label', 'The button text']]],
+        ['mode', 'note', 'With "The button text" a card shows only that text, in the look of the block; a tap opens everything else. "Folded under a button" is a plain small button.'],
         ['model', 'seg', 'Model sees', [['keep', 'Always'], ['depth', 'Last N replies'], ['cut', 'Never']]],
         ['depth', 'range', 'N replies', 1, 20],
     ]],
