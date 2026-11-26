@@ -77,6 +77,17 @@ const tag = (name, s) => ({ name, s: { ...DEF, ...s } });
     assert.match(buildScripts(tag('mind', { font: 'inherit' }))[0].replaceString, /font-family:inherit;/);
     assert.match(buildScripts(tag('mind', { img: '/user/files/p.png' }))[0].replaceString, /opacity:1\}/);
 }
+// 4e. crop of the picture inside the block: untouched knobs change nothing, a moved point and a zoom do
+{
+    const css = o => buildScripts(tag('mind', { pic: '/user/files/p.png', ...o }))[0].replaceString;
+    assert.match(css({}), /\.sl-mind-pic\{[^}]*background:url\("\/user\/files\/p\.png"\) center\/cover no-repeat\}/);
+    assert.ok(!css({}).includes('-pic::before'));
+    assert.match(css({ picX: 20, picY: 80 }), /\.sl-mind-pic\{[^}]*\) 20% 80%\/cover no-repeat\}/);
+    const z = css({ picZoom: 250, picX: 30, picY: 10 });
+    assert.match(z, /\.sl-mind-pic\{[^}]*position:relative;overflow:hidden\}/);
+    assert.match(z, /\.sl-mind-pic::before\{[^}]*\) 30% 10%\/cover no-repeat;transform:scale\(2\.5\);transform-origin:30% 10%\}/);
+    assert.match(css({ picZoom: 9999, picX: -5, picY: 'x;}body{' }), /transform:scale\(4\);transform-origin:0% 0%\}/, 'values are clamped to numbers');
+}
 // 5. cells off: nothing changes in the old behaviour
 {
     const t = tag('plan', {});

@@ -8,7 +8,7 @@ export const GENERATION = 4;
 export const DEF = {
     mode: 'open', label: '', cardHead: 'lines', bg1: '#1d1a2e', grad: false, bg2: '#3a2a55', angle: 160, alpha: 100, radius: 14, bw: 1, bc: '#4a4466',
     shadow: 20, blur: 0, pad: 16, font: 'Georgia, serif', size: 15, color: '#e8d9cf', titleOn: true, titleUp: false, titleSize: 20,
-    titleColor: '#ffffff', fontName: '', fontFile: '', img: '', imgAlpha: 100, fit: 'cover', dark: 40, pic: '', picPos: 'left', picSize: 64, picShape: 'round',
+    titleColor: '#ffffff', fontName: '', fontFile: '', img: '', imgAlpha: 100, fit: 'cover', dark: 40, pic: '', picPos: 'left', picSize: 64, picShape: 'round', picZoom: 100, picX: 50, picY: 50,
     titleAlign: 'left', titleOrn: 'none', titleRules: false, titleCaps: false,
     cells: false, cols: 2, cellBox: true, kv: true, pipe: false, heads: false, cellTap: false, cellFit: 'grid', cellStyle: 'row', bigSize: 26, bars: false, barColor: '#a78bfa', wide: '',
     stk1: '', stk1Pos: 'tl', stk1Size: 70, stk2: '', stk2Pos: 'br', stk2Size: 70, tex: 'none', fx: 'none', fxStr: 50, fxSpd: 50, fxColor: '#a78bfa', model: 'keep', depth: 3,
@@ -131,7 +131,13 @@ export function buildCss(tag) {
         const round = { square: '0', round: '12px', circle: top ? '12px' : '50%' }[s.picShape] || '12px';
         out.push(`${c}-flex{display:flex;gap:12px;align-items:flex-start;flex-direction:${top ? 'column' : s.picPos === 'right' ? 'row-reverse' : 'row'}}`);
         out.push(`${c}-main{flex:1 1 auto;min-width:0${top ? ';width:100%' : ''}}`);
-        out.push(`${c}-pic{flex:0 0 auto;width:${top ? '100%' : size + 'px'};height:${size}px;border-radius:${round};background:url("${pic}") center/cover no-repeat}`);
+        // Which part of the picture shows: a point to keep in view, and a zoom towards that point.
+        const zoom = num(s.picZoom ?? 100, 100, 400), px = num(s.picX ?? 50, 0, 100), py = num(s.picY ?? 50, 0, 100);
+        const at = px === 50 && py === 50 ? 'center' : `${px}% ${py}%`, box = `flex:0 0 auto;width:${top ? '100%' : size + 'px'};height:${size}px;border-radius:${round}`;
+        if (zoom > 100) {
+            out.push(`${c}-pic{${box};position:relative;overflow:hidden}`);
+            out.push(`${c}-pic::before{content:"";position:absolute;inset:0;background:url("${pic}") ${at}/cover no-repeat;transform:scale(${zoom / 100});transform-origin:${at}}`);
+        } else out.push(`${c}-pic{${box};background:url("${pic}") ${at}/cover no-repeat}`);
     }
     if (s.mode === 'card') {
         out.push(`${c}-in > summary{display:block;list-style:none;cursor:pointer;position:relative;padding-right:28px}`);

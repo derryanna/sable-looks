@@ -197,6 +197,8 @@ const SECTIONS = [
         ['picPos', 'seg', 'Where', [['left', 'Left'], ['right', 'Right'], ['top', 'On top']]],
         ['picSize', 'range', 'Size', 24, 200],
         ['picShape', 'seg', 'Shape', [['square', 'Square'], ['round', 'Rounded'], ['circle', 'Circle']]],
+        ['picZoom', 'range', 'Zoom in', 100, 400], ['picX', 'range', 'Move left or right', 0, 100], ['picY', 'range', 'Move up or down', 0, 100],
+        ['pic', 'note', 'Crop: zoom in, then move the picture until the right part shows. 50 is the middle.'],
         ['img', 'file', 'Behind the text'],
         ['fit', 'seg', 'Placement', [['cover', 'Fill'], ['contain', 'Whole'], ['tile', 'Tile']]],
         ['imgAlpha', 'range', 'How solid the picture is', 5, 100], ['dark', 'range', 'Darken it', 0, 90],
