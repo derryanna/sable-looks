@@ -1,4 +1,4 @@
-import { DEF, OWNER, OLD_OWNERS, ORNAMENTS, GENERATION, cleanName, buildScripts, applyDisplay } from './gen.js';
+import { DEF, OWNER, OLD_OWNERS, ORNAMENTS, GENERATION, cleanName, buildScripts, applyDisplay, lastBlock } from './gen.js';
 import { LANGUAGES, makeT, resolveLanguage } from './i18n.js';
 
 const VERSION = '0.8.1';
@@ -51,17 +51,7 @@ function writeScripts() {
     list.push(...st.tags.flatMap(buildScripts));
 }
 
-/** Last time this tag was written in the open chat, or nothing. */
-function fromChat(name) {
-    const n = name.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
-    const re = new RegExp(`<${n}>\\s*([\\s\\S]*?)\\s*<\\/${n}>`, 'i');
-    const chat = ctx().chat || [];
-    for (let i = chat.length - 1; i >= 0; i--) {
-        const m = typeof chat[i]?.mes === 'string' && chat[i].mes.match(re);
-        if (m && m[1]) return m[1];
-    }
-    return '';
-}
+const fromChat = name => lastBlock(ctx().chat, name);
 
 /** Other regex scripts that already handle this tag (they would fight with ours). */
 function rivals(name) {

@@ -197,3 +197,23 @@ console.log('gen tests ok');
     for (const [k, v] of Object.entries(DICTIONARIES.ru)) assert.deepEqual((v.match(/\{\w+\}/g) || []).sort(), (k.match(/\{\w+\}/g) || []).sort(), k);
     console.log('language tests ok');
 }
+
+// "Take from the last reply" also finds blocks kept next to the reply text
+{
+    const { lastBlock } = await import('../gen.js');
+    const chat = [
+        { mes: 'a <plan>old</plan>' },
+        { mes: 'text only', extra: { extblocks: '<side_q>\nline one\nline two\n</side_q>', display_text: 'text only\n<side_q>\nline one\nline two\n</side_q>' } },
+        { mes: 'b <plan> new </plan>', extra: { display_text: 'b <shown>only here</shown>' } },
+        { mes: 42 }, null,
+    ];
+    assert.equal(lastBlock(chat, 'plan'), 'new');
+    assert.equal(lastBlock(chat, 'side_q'), 'line one\nline two');
+    assert.equal(lastBlock(chat, 'SIDE_Q'), 'line one\nline two');
+    assert.equal(lastBlock(chat, 'shown'), 'only here');
+    assert.equal(lastBlock(chat, 'nothing'), '');
+    assert.equal(lastBlock(chat, 'a.b'), '');
+    assert.equal(lastBlock(undefined, 'plan'), '');
+    assert.equal(lastBlock(chat, ''), '');
+    console.log('last block tests ok');
+}

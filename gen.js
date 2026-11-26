@@ -328,3 +328,20 @@ export function applyDisplay(tag, text) {
     }
     return text;
 }
+
+/** Last time this tag was written in a chat, or nothing. Looks at the reply text and at blocks
+ *  that another extension keeps next to it (shown text, extra blocks). */
+export function lastBlock(chat, name) {
+    const n = String(name || '').replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
+    if (!n) return '';
+    const re = new RegExp(`<${n}>\\s*([\\s\\S]*?)\\s*<\\/${n}>`, 'i');
+    const list = Array.isArray(chat) ? chat : [];
+    for (let i = list.length - 1; i >= 0; i--) {
+        const m = list[i];
+        for (const text of [m?.mes, m?.extra?.extblocks, m?.extra?.display_text]) {
+            const hit = typeof text === 'string' && text.match(re);
+            if (hit && hit[1]) return hit[1];
+        }
+    }
+    return '';
+}
