@@ -61,3 +61,6 @@
 #sable_looks .sl-lang { margin: .6em 0 .2em; grid-template-columns: minmax(0, 1fr); }
 #sable_looks .sl-lang select { width: 100%; margin: 0; min-height: 2.2em; height: 2.2em; }
 #sable_looks .sl-version { margin-top: .5em; text-align: right; font-size: .8em; opacity: .5; }
+#sable_looks .sl-crop { position: relative; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; outline: 2px dashed color-mix(in srgb, currentColor 55%, transparent); outline-offset: 2px; margin: .4em 2px; max-width: 100%; }
+#sable_looks .sl-crop:active { cursor: grabbing; }
+#sable_looks .sl-crop-img { position: absolute; inset: 0; pointer-events: none; }

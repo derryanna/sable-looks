@@ -197,8 +197,8 @@ const SECTIONS = [
         ['picPos', 'seg', 'Where', [['left', 'Left'], ['right', 'Right'], ['top', 'On top']]],
         ['picSize', 'range', 'Size', 24, 200],
         ['picShape', 'seg', 'Shape', [['square', 'Square'], ['round', 'Rounded'], ['circle', 'Circle']]],
-        ['picZoom', 'range', 'Zoom in', 100, 400], ['picX', 'range', 'Move left or right', 0, 100], ['picY', 'range', 'Move up or down', 0, 100],
-        ['pic', 'note', 'Crop: zoom in, then move the picture until the right part shows. 50 is the middle.'],
+        ['pic', 'crop', 'Crop'],
+        ['picZoom', 'range', 'Zoom in', 100, 400],
         ['img', 'file', 'Behind the text'],
         ['fit', 'seg', 'Placement', [['cover', 'Fill'], ['contain', 'Whole'], ['tile', 'Tile']]],
         ['imgAlpha', 'range', 'How solid the picture is', 5, 100], ['dark', 'range', 'Darken it', 0, 90],
@@ -231,10 +231,48 @@ function renderEditor() {
         if (type === 'select') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><select class="text_pole" data-k="${k}">${a.map(([val, txt]) => `<option value="${esc(val)}" ${val === v ? 'selected' : ''}>${esc(T(txt))}</option>`).join('')}</select></div>`;
         if (type === 'seg') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-seg" data-k="${k}">${a.map(([val, txt]) => `<button type="button" class="menu_button ${val === v ? 'sl-on' : ''}" data-v="${esc(val)}">${esc(T(txt))}</button>`).join('')}</div></div>`;
         if (type === 'note') return `<p class="sl-hint sl-full">${label}</p>`;
+        if (type === 'crop') return ({ ...DEF, ...t.s }).pic ? `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-crop" data-crop><div class="sl-crop-img"></div></div><div class="sl-seg"><button type="button" class="menu_button" data-act="cropmid">${esc(T('Back to the middle'))}</button></div><small class="sl-hint">${esc(T('Drag the picture with a finger until the right part shows. Pinch with two fingers or use the slider to zoom.'))}</small></div>` : '';
         if (type === 'tip') return `<p class="sl-hint sl-tip sl-full" data-tip="${k}" hidden></p>`;
         if (type === 'file') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><div class="sl-seg"><button type="button" class="menu_button" data-act="pick"><i class="fa-solid fa-image" aria-hidden="true"></i> ${esc(T(v ? 'Choose another file' : 'Choose a file'))}</button>${v ? `<button type="button" class="menu_button" data-act="noimg" data-for="${k}">${esc(T('Remove'))}</button>` : ''}<input type="file" accept="${a || 'image/*'}" data-k="${k}" hidden></div><small class="sl-hint" data-status="${k}">${esc(T(v ? (k === 'fontFile' ? 'A font file is set.' : 'A picture is set.') : FILE_HINTS[k] || ''))}</small></div>`;
         return '';
     }).join(''), `data-si="${si}" ${openSecs[si] ? 'open' : ''}`)).join('') + shareGroup(t);
+    paintCrop();
+}
+
+/** The crop frame shows the picture exactly as the block will: same shape, same point in view, same zoom. */
+function paintCrop() {
+    const box = root.querySelector('[data-crop]'), t = cur(); if (!box || !t) return;
+    const s = { ...DEF, ...t.s }, top = s.picPos === 'top', at = `${cropNum(s.picX, 0, 100, 50)}% ${cropNum(s.picY, 0, 100, 50)}%`;
+    box.style.cssText = `width:${top ? '100%' : '10em'};height:${top ? cropNum(s.picSize, 24, 200, 64) + 'px' : '10em'};border-radius:${{ square: '0', round: '12px', circle: top ? '12px' : '50%' }[s.picShape] || '12px'}`;
+    box.firstElementChild.style.cssText = `background:url("${encodeURI(s.pic)}") ${at}/cover no-repeat;transform:scale(${cropNum(s.picZoom, 100, 400, 100) / 100});transform-origin:${at}`;
+    if (cropPic.src !== s.pic) { const im = new Image(); cropPic = { src: s.pic, w: 0, h: 0 }; im.onload = () => { if (cropPic.src === s.pic) { cropPic.w = im.naturalWidth; cropPic.h = im.naturalHeight; } }; im.src = s.pic; }
+}
+const cropNum = (v, lo, hi, d) => Math.min(hi, Math.max(lo, Number.isFinite(+v) ? +v : d));
+let cropPic = { src: '', w: 0, h: 0 }, cropFrame = 0;
+const cropTouch = new Map();
+const cropSpan = () => { const [a, b] = [...cropTouch.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+function cropChanged() {
+    const t = cur(), z = root.querySelector('input[data-k=picZoom]');
+    if (z) { z.value = t.s.picZoom ?? 100; z.nextElementSibling.textContent = z.value; }
+    paintCrop();
+    cancelAnimationFrame(cropFrame); cropFrame = requestAnimationFrame(renderPreview);
+}
+/** One finger moves the picture under the frame, two fingers zoom it. */
+function cropMove(box, e) {
+    const t = cur(), was = cropTouch.get(e.pointerId); if (!t || !was) return;
+    const s = { ...DEF, ...t.s }, now = { x: e.clientX, y: e.clientY };
+    if (cropTouch.size >= 2) {
+        const before = cropSpan(); cropTouch.set(e.pointerId, now);
+        t.s.picZoom = Math.round(cropNum(cropNum(s.picZoom, 100, 400, 100) * cropSpan() / before, 100, 400, 100));
+    } else {
+        cropTouch.set(e.pointerId, now);
+        const W = box.clientWidth, H = box.clientHeight, { w, h } = cropPic; if (!w || !h) return;
+        const k = Math.max(W / w, H / h) * cropNum(s.picZoom, 100, 400, 100) / 100, slackX = W - w * k, slackY = H - h * k;
+        // The picture's left edge sits at X% of the room it has to slide in, so a finger's way is a share of that room.
+        if (slackX < -0.5) t.s.picX = Math.round(cropNum(cropNum(s.picX, 0, 100, 50) + (now.x - was.x) / slackX * 100, 0, 100, 50) * 10) / 10;
+        if (slackY < -0.5) t.s.picY = Math.round(cropNum(cropNum(s.picY, 0, 100, 50) + (now.y - was.y) / slackY * 100, 0, 100, 50) * 10) / 10;
+    }
+    cropChanged();
 }
 
 /** Copy a look from another tag, or carry one between taverns as a file. */
@@ -398,7 +436,7 @@ function wire() {
         const el = e.target, k = el.dataset.k, t = cur(); if (!k || !t || el.type === 'file') return;
         if (k === 'sample') t.sample = el.value;
         else if (el.type === 'checkbox') t.s[k] = el.checked;
-        else if (el.type === 'range') { t.s[k] = +el.value; el.nextElementSibling.textContent = el.value; }
+        else if (el.type === 'range') { t.s[k] = +el.value; el.nextElementSibling.textContent = el.value; if (k === 'picZoom') paintCrop(); }
         else t.s[k] = el.value;
         renderPreview(); save(); if (k !== 'sample') setDirty(true);
     });
@@ -419,6 +457,7 @@ function wire() {
         if (sb) { cur().s[sb.parentElement.dataset.k] = sb.dataset.v; all(); return; }
         const actBtn = e.target.closest('[data-act]'), act = actBtn?.dataset.act;
         if (act === 'pick') actBtn.parentElement.querySelector('input[type=file]').click();
+        if (act === 'cropmid') { Object.assign(cur().s, { picX: 50, picY: 50, picZoom: 100 }); all(); }
         if (act === 'noimg') { cur().s[actBtn.dataset.for] = ''; all(); }
         if (act === 'copylook') { copyLook(ed.querySelector('.sl-copy-from')?.value); openSecs.share = true; all(); }
         if (act === 'loadlook') ed.querySelector('input[data-k=lookfile]').click();
@@ -429,6 +468,17 @@ function wire() {
             else globalThis.toastr?.info(T('No <{name}> in the open chat yet', { name: cur().name }), 'Sable Looks');
         }
     });
+    ed.addEventListener('pointerdown', e => {
+        const box = e.target.closest('[data-crop]'); if (!box) return;
+        e.preventDefault(); try { box.setPointerCapture(e.pointerId); } catch { /* a finger that is already gone */ } cropTouch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+    ed.addEventListener('pointermove', e => { const box = e.target.closest?.('[data-crop]'); if (box && cropTouch.has(e.pointerId)) cropMove(box, e); });
+    const cropEnd = e => { if (cropTouch.delete(e.pointerId)) { save(); setDirty(true); } };
+    ed.addEventListener('pointerup', cropEnd); ed.addEventListener('pointercancel', cropEnd);
+    ed.addEventListener('wheel', e => {
+        const box = e.target.closest('[data-crop]'), t = cur(); if (!box || !t) return;
+        e.preventDefault(); t.s.picZoom = Math.round(cropNum(cropNum(t.s.picZoom, 100, 400, 100) - e.deltaY / 5, 100, 400, 100)); cropChanged(); save(); setDirty(true);
+    }, { passive: false });
     ed.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.si != null) openSecs[d.dataset.si] = d.open; }, true);
 
     root.querySelector('[data-act=apply]').addEventListener('click', apply);
