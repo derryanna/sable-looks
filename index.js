@@ -142,6 +142,8 @@ const SECTIONS = [
         ['mode', 'seg', 'In chat', [['open', 'Open box'], ['card', 'Card, opens on tap'], ['fold', 'Folded under a button'], ['hide', 'Hidden']]],
         ['label', 'input', 'Button text'],
         ['cardHead', 'seg', 'On top of a card', [['lines', 'First lines of the block'], ['label', 'The button text']]],
+        ['raw', 'check', 'A picture or a ready block inside: leave it as it is'],
+        ['raw', 'note', 'For a tag that holds a picture or its own HTML, not lines of text. Nothing inside is cut or restyled; a card shows the button text on top and opens on tap.'],
         ['mode', 'note', 'With "The button text" a card shows only that text, in the look of the block; a tap opens everything else. "Folded under a button" is a plain small button.'],
         ['model', 'seg', 'Model sees', [['keep', 'Always'], ['depth', 'Last N replies'], ['cut', 'Never']]],
         ['depth', 'range', 'N replies', 1, 20],

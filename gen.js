@@ -6,7 +6,7 @@ export const OLD_OWNERS = ['tag-looks'];
 export const GENERATION = 4;
 
 export const DEF = {
-    mode: 'open', label: '', cardHead: 'lines', bg1: '#1d1a2e', grad: false, bg2: '#3a2a55', angle: 160, alpha: 100, radius: 14, bw: 1, bc: '#4a4466',
+    mode: 'open', label: '', cardHead: 'lines', raw: false, bg1: '#1d1a2e', grad: false, bg2: '#3a2a55', angle: 160, alpha: 100, radius: 14, bw: 1, bc: '#4a4466',
     shadow: 20, blur: 0, pad: 16, font: 'Georgia, serif', size: 15, color: '#e8d9cf', titleOn: true, titleUp: false, titleSize: 20,
     titleColor: '#ffffff', fontName: '', fontFile: '', img: '', imgAlpha: 100, fit: 'cover', dark: 40, pic: '', picPos: 'left', picSize: 64, picShape: 'round', picZoom: 100, picX: 50, picY: 50,
     titleAlign: 'left', titleOrn: 'none', titleRules: false, titleCaps: false,
@@ -45,8 +45,14 @@ const hasStickers = s => ['stk1', 'stk2'].some(k => safeImg(s[k]));
 export const wideLabels = text => String(text || '').split(',').map(x => x.replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 12);
 
 /** CSS for one tag. Class names get a prefix from the tavern on both sides, so plain classes are fine. */
+/** The settings of a tag. With a ready block inside (a picture, say) nothing is cut into lines, so the line options are off. */
+const look = tag => {
+    const s = { ...DEF, ...tag.s };
+    return s.raw ? { ...s, cells: false, heads: false, bars: false, cardHead: 'label' } : s;
+};
+
 export function buildCss(tag) {
-    const s = { ...DEF, ...tag.s }, c = '.sl-' + slug(tag.name);
+    const s = look(tag), c = '.sl-' + slug(tag.name);
     const a = num(s.alpha, 0, 100) / 100;
     const bg = s.grad ? `linear-gradient(${num(s.angle, 0, 360)}deg, ${rgba(s.bg1, a)}, ${rgba(s.bg2, a)})` : rgba(s.bg1, a);
     const sh = num(s.shadow, 0, 60), blur = num(s.blur, 0, 20);
@@ -72,6 +78,8 @@ export function buildCss(tag) {
     if (ORNAMENTS.includes(s.titleOrn)) out.push(`${c}-orn{font-size:.7em;opacity:.75}`);
     out.push(`${c}-line,${c}-rest{white-space:pre-wrap}`);
     out.push(`${c}-title:empty,${c}-line:empty,${c}-rest:empty{display:none}`);
+    // A ready block inside: line breaks of the source mean nothing, and a picture never sticks out of the box.
+    if (s.raw) out.push(`${c}-rest{white-space:normal}`, `${c}-rest img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:8px}`, `${c}-rest img + img{margin-top:8px}`);
     if (s.cells) {
         const fit = s.cellFit === 'fit';
         // Equal columns, or cells as wide as their text that fill each row.
@@ -188,6 +196,7 @@ export function buildCss(tag) {
  */
 function headLines(s) {
     const out = [];
+    if (s.raw) return out;
     if (s.titleOn) out.push('title');
     if (s.mode === 'card' && s.cardHead !== 'label' && !(s.cells && s.titleOn)) out.push('line');
     return out;
@@ -195,7 +204,7 @@ function headLines(s) {
 
 /** How the inside of the tag is cut into pieces, and the HTML that receives them. */
 function shape(tag) {
-    const s = { ...DEF, ...tag.s }, n = reEsc(tag.name), c = 'sl-' + slug(tag.name);
+    const s = look(tag), n = reEsc(tag.name), c = 'sl-' + slug(tag.name);
     const stop = `(?!<\\/${n}>)`;
     const LINE = `((?:${stop}[^\\n])*)`, REST = `((?:${stop}[\\s\\S])*?)`;
     const parts = [];
@@ -223,7 +232,7 @@ function shape(tag) {
         ? `<details class="${c}-in"><summary>${ownHead}</summary>${first}${g('rest')}</details>`
         : s.mode === 'card'
         ? `<details class="${c}-in"><summary>${g('title')}${g('line')}</summary>${g('rest')}</details>`
-        : `<div class="${c}-in">${g('title')}${g('rest')}</div>`;
+        : `<div class="${c}-in">${s.raw && s.titleOn && String(s.label).trim() ? ownHead : g('title')}${g('rest')}</div>`;
     const withPic = safeImg(s.pic) ? `<div class="${c}-flex"><div class="${c}-pic"></div><div class="${c}-main">${inner}</div></div>` : inner;
     let body = `<div class="${c}">${lays}${withPic}</div>`;
     if (hasStickers(s)) body = `<div class="${c}-out">${body}${['stk1', 'stk2'].filter(k => safeImg(s[k])).map(k => `<div class="${c}-${k}"></div>`).join('')}</div>`;
@@ -301,7 +310,7 @@ const base = (tag, kind) => ({
 
 /** The ordinary regex scripts for one tag: one for the chat display, and one for the prompt when the model must not see it. */
 export function buildScripts(tag) {
-    const s = { ...DEF, ...tag.s }, n = reEsc(tag.name), out = [];
+    const s = look(tag), n = reEsc(tag.name), out = [];
     const whole = `/<${n}>[\\s\\S]*?<\\/${n}>\\s*/gi`;
     if (s.mode === 'hide') {
         out.push({ ...base(tag, 'show'), scriptName: `Sable Looks: <${tag.name}> hidden in chat`, findRegex: whole, replaceString: '', markdownOnly: true, promptOnly: false });

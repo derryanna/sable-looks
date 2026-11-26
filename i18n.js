@@ -49,6 +49,8 @@ const RU = {
     'Hidden': 'Скрыт',
     'Button text': 'Текст кнопки',
     'On top of a card': 'Сверху у карточки',
+    'A picture or a ready block inside: leave it as it is': 'Внутри картинка или готовый блок: не трогать',
+    'For a tag that holds a picture or its own HTML, not lines of text. Nothing inside is cut or restyled; a card shows the button text on top and opens on tap.': 'Для тега, в котором лежит картинка или свой HTML, а не строки текста. Внутри ничего не режется и не перекрашивается; карточка показывает сверху текст кнопки и открывается по нажатию.',
     'First lines of the block': 'Первые строки блока',
     'The button text': 'Текст кнопки',
     'With "The button text" a card shows only that text, in the look of the block; a tap opens everything else. "Folded under a button" is a plain small button.': 'С вариантом «Текст кнопки» карточка показывает только этот текст, в оформлении блока, а всё остальное открывается по нажатию. «Свёрнут под кнопку» — это простая маленькая кнопка.',

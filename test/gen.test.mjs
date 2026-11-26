@@ -1,4 +1,4 @@
-// Plain node test of the generator: node test/gen.test.mjs
+// Plain node test of the generator: node _test/gen.test.mjs
 import assert from 'node:assert/strict';
 import { DEF, buildScripts, applyDisplay, wideLabels } from '../gen.js';
 
@@ -216,4 +216,24 @@ console.log('gen tests ok');
     assert.equal(lastBlock(undefined, 'plan'), '');
     assert.equal(lastBlock(chat, ''), '');
     console.log('last block tests ok');
+}
+
+// a ready block inside (a picture): nothing is cut into lines, a card opens on tap
+{
+    const { DEF, buildScripts, buildCss, applyDisplay } = await import('../gen.js');
+    const inner = `<img\ndata-x-instruction='{"base":"Two people, 3 panels: a *train* window_one."}'\nsrc="/user/images/a.png"\n/>`;
+    const text = `Prose.\n<pic_q>\n${inner}\n</pic_q>\nMore.`;
+    const card = { name: 'pic_q', s: { ...DEF, raw: true, mode: 'card', label: 'Quality', cells: true, heads: true, bars: true, titleOn: true } };
+    assert.deepEqual(buildScripts(card).map(x => x.id), ['sable-looks-pic_q-show']);
+    const out = applyDisplay(card, text);
+    assert.ok(out.includes(`<div class="sl-pic_q-rest">${inner}</div></details>`), 'the inside is whole');
+    assert.ok(/<summary><div class="sl-pic_q-title">(<span[^>]*>.<\/span>)?<span>Quality<\/span>/.test(out), 'the button text is on top');
+    assert.ok(!out.includes('class="sl-pic_q-first"') && !out.includes('class="sl-pic_q-line"'), 'no line is taken out');
+    assert.ok(buildCss(card).includes('.sl-pic_q-rest img{'));
+    const open = applyDisplay({ name: 'pic_q', s: { ...DEF, raw: true, label: '' } }, text);
+    assert.ok(open.includes(`<div class="sl-pic_q-in"><div class="sl-pic_q-rest">${inner}</div></div>`), 'an open box holds only the inside');
+    const fold = applyDisplay({ name: 'pic_q', s: { ...DEF, raw: true, mode: 'fold', label: 'Pics' } }, text);
+    assert.ok(fold.includes('<summary>Pics</summary>') && fold.includes(inner));
+    assert.ok(!buildCss({ name: 'pic_q', s: { ...DEF } }).includes('-rest img'), 'other tags get the same style as before');
+    console.log('ready block tests ok');
 }
