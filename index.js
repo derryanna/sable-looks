@@ -15,6 +15,7 @@ let st;                 // { tags: [{ name, sample, s }], active, ui }
 let root;               // panel element
 let styleTools = null;  // the tavern's own style scoping, for an honest preview
 let delArmed = false;
+let armedLook = null;
 let T = text => text; // menu text in the chosen language
 const setLanguage = () => { T = makeT(resolveLanguage(st.ui.lang)); };
 const openState = {};
@@ -291,7 +292,15 @@ function setDirty(on) {
     b.textContent = T(on ? 'Save & apply to chat' : 'Saved');
 }
 function armDel(on) { delArmed = on; root.querySelector('[data-act=del]').textContent = T(on ? 'Tap again to delete' : 'Delete this tag'); }
-function all(changed = true) { renderChips(); renderEditor(); renderPreview(); if (changed) { save(); setDirty(true); } }
+function disarmLook() {
+    const { button } = armedLook;
+    armedLook = null;
+    button.dataset.armed = '0'; button.textContent = button.dataset.label;
+}
+function all(changed = true) {
+    if (armedLook && armedLook.tag !== cur()) disarmLook();
+    renderChips(); renderEditor(); renderPreview(); if (changed) { save(); setDirty(true); }
+}
 function showActive() {
     const m = root.querySelector('.sl-preview'), el = m.querySelector(`[data-b="${st.active}"]`);
     if (el) m.scrollTop = el.offsetTop - 8;
@@ -364,7 +373,7 @@ async function exportLook() {
         try { const r = await fetch(look.fontFile); if (ext && r.ok) fonts.fontFile = { ext: ext.toLowerCase(), data: (await readAsDataUrl(await r.blob())).split(',')[1] }; } catch { /* the look is saved without the font */ }
         look.fontFile = '';
     }
-    const file = { app: 'sable-looks', format: 1, name: t.name, sample: t.sample || '', look, pictures, fonts };
+    const file = { app: 'sable-looks', format: 1, name: t.name, look, pictures, fonts };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }));
     a.download = `sable-look-${t.name.replace(/[^\w-]+/g, '_') || 'tag'}.json`;
@@ -374,11 +383,15 @@ async function exportLook() {
 
 /** Reads a look file. Only known settings of the right kind are taken; pictures are stored on this tavern. */
 async function importLook(file) {
+    const t = cur();
     if (file.size > 40 * 1024 * 1024) throw new Error('too large');
-    const data = JSON.parse(await file.text());
-    if (data?.app !== 'sable-looks' || typeof data.look !== 'object' || !data.look) throw new Error('not a look file');
+    const data = JSON.parse(await file.text()), look = data?.look;
+    if (data?.app !== 'sable-looks' || data.format !== 1 || !look || Object.getPrototypeOf(look) !== Object.prototype) throw new Error('not a look file');
+    if (Object.hasOwn(look, 'model') && !['keep', 'depth', 'cut'].includes(look.model)) throw new Error('not a model setting');
+    const keys = Object.keys(DEF).filter(k => Object.hasOwn(look, k) && typeof look[k] === typeof DEF[k] && !PICTURE_KEYS.includes(k) && k !== 'fontFile' && k !== 'label');
+    if (!keys.length) throw new Error('not a look file');
     const s = { ...DEF };
-    for (const k of Object.keys(DEF)) if (typeof data.look[k] === typeof DEF[k] && !PICTURE_KEYS.includes(k) && k !== 'fontFile') s[k] = data.look[k];
+    for (const k of keys) s[k] = look[k];
     const font = data.fonts?.fontFile;
     if (font && typeof font.data === 'string' && /^(ttf|otf|woff2?)$/.test(font.ext) && font.data.length < FONT_MAX * 1.4 && BASE64.test(font.data)) {
         try { s.fontFile = await uploadBase64(font.data, font.ext); } catch { /* the look loads without the font */ }
@@ -387,7 +400,7 @@ async function importLook(file) {
         const pic = data.pictures?.[k];
         if (typeof pic === 'string') { try { s[k] = await uploadDataUrl(pic); } catch { /* skip a picture that is not a picture */ } }
     }
-    const t = cur();
+    if (!t || !st.tags.includes(t)) throw new Error('tag was removed');
     s.label = t.s.label || '';
     t.s = s;
 }
@@ -398,20 +411,24 @@ const DANGER = {
     all: () => { st.tags.length = 0; st.active = 0; st.ui = { ...UI_DEF }; },
 };
 async function danger(button) {
+    const what = button.dataset.danger;
     if (button.dataset.armed !== '1') {
         button.dataset.armed = '1';
         button.textContent = T('Sure? Press again');
-        setTimeout(() => { if (button.isConnected && button.dataset.armed === '1') { button.dataset.armed = '0'; button.textContent = button.dataset.label; } }, ARM_MS);
+        if (what === 'look') {
+            const armed = armedLook = { button, tag: cur() };
+            setTimeout(() => { if (armedLook === armed) disarmLook(); }, ARM_MS);
+        } else setTimeout(() => { if (button.isConnected && button.dataset.armed === '1') { button.dataset.armed = '0'; button.textContent = button.dataset.label; } }, ARM_MS);
         return;
     }
-    const what = button.dataset.danger;
+    if (what === 'look') armedLook = null;
     DANGER[what]?.();
     // A full reset can change the menu language and redraw the panel: find the button again.
     if (what === 'all') { setLanguage(); drawShell(); root.querySelector('.sl-danger').open = true; }
     const fresh = root.querySelector(`[data-danger="${what}"]`);
     fresh.dataset.armed = '0';
     fresh.textContent = T('Done');
-    setTimeout(() => { if (fresh.isConnected) fresh.textContent = fresh.dataset.label; }, 1500);
+    setTimeout(() => { if (fresh.isConnected && (what !== 'look' || fresh.dataset.armed !== '1')) fresh.textContent = fresh.dataset.label; }, 1500);
     armDel(false); applyUi(); all(); await apply();
 }
 
@@ -499,6 +516,7 @@ function drawShell() {
   ${group('Danger zone', `<div class="sl-row sl-range sl-full"><label>${esc(T('Panel size'))}</label><input type="range" data-ui="fontSize" min="9" max="18" value="13"><output>13</output></div><p class="sl-hint sl-full">${esc(T('Makes this whole settings panel smaller or bigger: text, buttons and boxes. It does not touch your blocks in chat.'))}</p><p class="sl-hint sl-full">${esc(T('The buttons below reset at once. It cannot be undone.'))}</p><div class="sl-dangers sl-full">${dangerBtn('look', "Reset this tag's look")}${dangerBtn('tags', 'Remove all tags and their regexes')}${dangerBtn('all', 'Reset all settings')}</div>`, '', 'sl-danger')}
   <div class="sl-version">Sable Looks ${VERSION}</div>`;
     delArmed = false;
+    armedLook = null;
     wire();
     applyUi();
     all(false);
