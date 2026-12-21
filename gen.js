@@ -3,7 +3,7 @@
 export const OWNER = 'sable-looks';
 export const OLD_OWNERS = ['tag-looks'];
 // Raise this when the generated regexes change: scripts saved by an earlier generation are then rewritten on load.
-export const GENERATION = 4;
+export const GENERATION = 5;
 
 export const DEF = {
     mode: 'open', label: '', cardHead: 'lines', raw: false, bg1: '#1d1a2e', grad: false, bg2: '#3a2a55', angle: 160, alpha: 100, radius: 14, bw: 1, bc: '#4a4466',
