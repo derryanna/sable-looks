@@ -237,3 +237,24 @@ console.log('gen tests ok');
     assert.ok(!buildCss({ name: 'pic_q', s: { ...DEF } }).includes('-rest img'), 'other tags get the same style as before');
     console.log('ready block tests ok');
 }
+
+// the reply names the tag before the real block: the block starts at the real opening, the mention stays as text
+{
+    const { DEF, buildScripts, applyDisplay } = await import('../gen.js');
+    const block = '<stats>\nState\nOne: here\nTwo: there\n</stats>';
+    const tag = { name: 'stats', s: { ...DEF, cells: true, heads: true } };
+    const ticks = applyDisplay(tag, 'Prose.\nNow the `<stats>` block.\nSecond line: of prose.\n\n' + block);
+    assert.ok(ticks.includes('Now the `<stats>` block.\nSecond line: of prose.\n\n<div class="sl-wrap">'), 'a tag in backticks is not an opening');
+    assert.ok(!ticks.includes('`<div'), 'the look never starts inside backticks');
+    assert.equal(ticks.match(/sl-stats-cell"/g).length, 2, 'only the lines of the real block become cells');
+    const bare = applyDisplay(tag, 'I will add <stats> at the end.\nSecond line: of prose.\n\n' + block);
+    assert.ok(bare.includes('I will add <stats> at the end.\nSecond line: of prose.\n\n<div class="sl-wrap">'), 'the last opening before the closing tag wins');
+    assert.equal(applyDisplay(tag, block), applyDisplay(tag, 'x\n' + block).slice(2), 'a plain block looks the same as before');
+    const two = applyDisplay(tag, block + '\nBetween.\n' + block);
+    assert.equal(two.match(/<div class="sl-wrap">/g).length, 2, 'two blocks in one reply are both drawn');
+    const cut = buildScripts({ name: 'stats', s: { ...DEF, model: 'cut' } }).find(x => x.promptOnly);
+    const m = cut.findRegex.match(/^\/(.*)\/([a-z]*)$/s);
+    assert.equal(('Keep `<stats>` this.\n' + block + '\nEnd.').replace(new RegExp(m[1], m[2]), ''), 'Keep `<stats>` this.\nEnd.', 'the prompt cut takes only the real block');
+    assert.equal(applyDisplay(tag, 'Open <stats>\nnever: closed'), 'Open <stats>\nnever: closed', 'a tag that is never closed is left alone');
+    console.log('named-before-the-block tests ok');
+}

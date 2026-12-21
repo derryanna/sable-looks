@@ -202,6 +202,20 @@ function headLines(s) {
     return out;
 }
 
+/**
+ * The opening tag of a real block, as a regex piece. A reply can name the tag before the block itself
+ * ("…and then the stats tag", with the tag in backticks): a tag written in backticks is not an opening, and neither
+ * is one followed by another opening before the closing tag. Starting a block at such a mention would put the whole
+ * look inside the backticks, and the chat would show it as code.
+ * `reach` is for the line scripts, which use this piece inside a look back and ask at every line: it limits how far
+ * the closing tag is looked for. A look back is read from right to left, so there the check stands before the tag:
+ * that way it runs only where the tag really is, not at every character on the way.
+ */
+function opening(n, reach) {
+    const closes = `(?:(?!<${n}>)[\\s\\S])${reach ? `{0,${reach}}?` : '*?'}<\\/${n}>`;
+    return '(?<!`)' + (reach ? `(?=<${n}>${closes})<${n}>` : `<${n}>(?=${closes})`);
+}
+
 /** How the inside of the tag is cut into pieces, and the HTML that receives them. */
 function shape(tag) {
     const s = look(tag), n = reEsc(tag.name), c = 'sl-' + slug(tag.name);
@@ -213,7 +227,7 @@ function shape(tag) {
     // and nothing is tried at all unless the closing tag exists. Without these two, a tag that was opened and never
     // closed, followed by long lines, would freeze the page.
     const groups = parts.map((p, i) => p === 'rest' ? REST : `(?=${LINE})\\${i + 1}`).join('\\n?');
-    const find = `/<${n}>(?=[\\s\\S]*?<\\/${n}>)\\s*${groups}\\s*<\\/${n}>/gi`;
+    const find = `/${opening(n)}\\s*${groups}\\s*<\\/${n}>/gi`;
     const orn = ORNAMENTS.includes(s.titleOrn) ? `<span class="${c}-orn">${s.titleOrn}</span>` : '';
     const g = p => {
         const i = parts.indexOf(p);
@@ -275,7 +289,7 @@ function inside(tag, start) {
     const line = `(?:${stop}[^\\n])*\\n`;
     const header = skip ? `(?=\\S)${line.repeat(skip)}` : '';
     // The look back stops after BLOCK_REACH characters, so the work per message stays small however long the message is.
-    return `(?<=<${n}>\\s*${header}(?:(?:${stop}[\\s\\S]){0,${BLOCK_REACH}}?${start})?[ \\t]*)`;
+    return `(?<=${opening(n, 2 * BLOCK_REACH)}\\s*${header}(?:(?:${stop}[\\s\\S]){0,${BLOCK_REACH}}?${start})?[ \\t]*)`;
 }
 
 /** A line like "Attributes:" or "# Attributes" becomes a small heading. Runs before the cells script. */
@@ -311,7 +325,7 @@ const base = (tag, kind) => ({
 /** The ordinary regex scripts for one tag: one for the chat display, and one for the prompt when the model must not see it. */
 export function buildScripts(tag) {
     const s = look(tag), n = reEsc(tag.name), out = [];
-    const whole = `/<${n}>[\\s\\S]*?<\\/${n}>\\s*/gi`;
+    const whole = `/${opening(n)}[\\s\\S]*?<\\/${n}>\\s*/gi`;
     if (s.mode === 'hide') {
         out.push({ ...base(tag, 'show'), scriptName: `Sable Looks: <${tag.name}> hidden in chat`, findRegex: whole, replaceString: '', markdownOnly: true, promptOnly: false });
     } else {
