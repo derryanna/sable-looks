@@ -1,7 +1,6 @@
 import { DEF, OWNER, OLD_OWNERS, ORNAMENTS, GENERATION, cleanName, buildScripts, applyDisplay, lastBlock } from './gen.js';
 import { LANGUAGES, makeT, resolveLanguage } from './i18n.js';
 
-const VERSION = '0.8.1';
 const KEY = 'sable_looks';
 const OLD_KEYS = ['tag_looks'];
 const UI_DEF = { fontSize: 13, lang: 'auto' };
@@ -17,6 +16,7 @@ let styleTools = null;  // the tavern's own style scoping, for an honest preview
 let delArmed = false;
 let armedLook = null;
 let T = text => text; // menu text in the chosen language
+let version = '';     // read from manifest.json, the only place where it is written for the tavern
 const setLanguage = () => { T = makeT(resolveLanguage(st.ui.lang)); };
 const openState = {};
 const openSecs = { 1: true };
@@ -501,6 +501,15 @@ function wire() {
     root.querySelector('.sl-danger').addEventListener('click', e => { const b = e.target.closest('[data-danger]'); if (b) danger(b); });
 }
 
+const showVersion = () => { root.querySelector('.sl-version').textContent = `Sable Looks ${version}`.trim(); };
+async function readVersion() {
+    try {
+        const res = await fetch(new URL('./manifest.json', import.meta.url), { cache: 'no-cache' });
+        if (res.ok) version = String((await res.json()).version || '');
+    } catch (e) { console.warn('[Sable Looks] version not read', e); }
+    showVersion();
+}
+
 /** Draws everything under the panel's header. Called at start and again when the menu language changes. */
 function drawShell() {
     const dangerBtn = (what, label) => `<button type="button" class="menu_button sl-danger-btn" data-danger="${what}" data-label="${esc(T(label))}">${esc(T(label))}</button>`;
@@ -514,7 +523,8 @@ function drawShell() {
   <div class="sl-row sl-stack sl-lang"><label>${esc(T('Menu language'))}</label><select class="text_pole" data-ui="lang">${[['auto', T('Same as the tavern')], ['ru', 'Русский'], ['en', 'English']].map(([v, txt]) => `<option value="${v}" ${st.ui.lang === v ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></div>
   ${group('Under the hood', `<ul class="sl-hood sl-full"></ul><p class="sl-hint sl-full">${esc(T('These are ordinary regex scripts. You can see them in the Regex extension after "Save & apply".'))}</p>`)}
   ${group('Danger zone', `<div class="sl-row sl-range sl-full"><label>${esc(T('Panel size'))}</label><input type="range" data-ui="fontSize" min="9" max="18" value="13"><output>13</output></div><p class="sl-hint sl-full">${esc(T('Makes this whole settings panel smaller or bigger: text, buttons and boxes. It does not touch your blocks in chat.'))}</p><p class="sl-hint sl-full">${esc(T('The buttons below reset at once. It cannot be undone.'))}</p><div class="sl-dangers sl-full">${dangerBtn('look', "Reset this tag's look")}${dangerBtn('tags', 'Remove all tags and their regexes')}${dangerBtn('all', 'Reset all settings')}</div>`, '', 'sl-danger')}
-  <div class="sl-version">Sable Looks ${VERSION}</div>`;
+  <div class="sl-version"></div>`;
+    showVersion();
     delArmed = false;
     armedLook = null;
     wire();
@@ -533,6 +543,7 @@ async function init() {
     root.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>Sable Looks</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"></div></div>';
     host.appendChild(root);
     drawShell();
+    readVersion();
     const c = ctx();
     c.eventSource?.on?.(c.eventTypes?.CHAT_CHANGED ?? c.event_types?.CHAT_CHANGED, () => { if (root.isConnected) renderPreview(); });
 }

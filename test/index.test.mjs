@@ -27,9 +27,9 @@ console.warn = (...args) => warnings.push(args);
 
 // Mount the real panel handlers without loading SillyTavern's UI module.
 const entry = new URL('../index.js', import.meta.url);
-const source = readFileSync(entry, 'utf8').replace(/from '(\.\/[^']+)'/g, (_, path) => `from '${new URL(path, entry).href}'`);
-const mountSource = source + '\nexport function mount(panel) { load(); root = panel; drawShell(); }\n//# sourceURL=sable-looks-index.js';
-const { mount } = await import('data:text/javascript;base64,' + Buffer.from(mountSource).toString('base64'));
+const source = readFileSync(entry, 'utf8').replaceAll('import.meta.url', JSON.stringify(entry.href)).replace(/from '(\.\/[^']+)'/g, (_, path) => `from '${new URL(path, entry).href}'`);
+const mountSource = source + '\nexport function mount(panel) { load(); root = panel; drawShell(); }\nexport { readVersion };\n//# sourceURL=sable-looks-index.js';
+const { mount, readVersion } = await import('data:text/javascript;base64,' + Buffer.from(mountSource).toString('base64'));
 
 const tag = (name, radius) => ({ name, sample: 'local sample', s: { ...DEF, radius, label: name } });
 const click = (node, selector, button) => node.listeners.click({ target: { closest: key => key === selector ? button : null } });
@@ -43,7 +43,7 @@ function setup(tags = [tag('a', 8), tag('b', 25)]) {
     const ed = panel.querySelector('.sl-editor'), reset = panel.querySelector('[data-danger="look"]');
     reset.dataset = { danger: 'look', label: "Reset this tag's look" };
     reset.textContent = reset.dataset.label;
-    return { st, tavern, ed, reset,
+    return { st, tavern, panel, ed, reset,
         select: i => click(panel.querySelector('.sl-chips'), '.sl-chip', { dataset: { i } }),
         add: name => { panel.querySelector('.sl-new').value = name; panel.querySelector('[data-act=add]').listeners.click(); },
         del: panel.querySelector('[data-act=del]').listeners.click,
@@ -151,6 +151,19 @@ for (const change of [p => p.select(1), p => p.add('b'), p => p.add('c'), async 
     assert.equal(a.s.radius, 32);
     assert.equal(a.s.model, 'keep');
     assert.equal(tavern.saves, 1);
+}
+// The version in the panel is the one in manifest.json, and package.json agrees with it.
+{
+    const { panel } = setup(), shown = () => panel.querySelector('.sl-version').textContent, fetch = globalThis.fetch;
+    const json = name => JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'));
+    assert.equal(shown(), 'Sable Looks');
+    globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(readFileSync(new URL(url), 'utf8')) });
+    await readVersion();
+    globalThis.fetch = fetch;
+    assert.match(json('manifest.json').version, /^\d+\.\d+\.\d+$/);
+    assert.equal(shown(), `Sable Looks ${json('manifest.json').version}`);
+    assert.equal(json('package.json').version, json('manifest.json').version);
+    assert.doesNotMatch(source, /['"`]\d+\.\d+\.\d+['"`]/);
 }
 assert.equal(warnings.length, 13);
 console.log('look export, import and reset tests ok');
