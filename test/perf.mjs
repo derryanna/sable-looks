@@ -1,6 +1,6 @@
 // Times every generated regex on long chat messages. Usage: node test/perf.mjs [--check]
 // A regex that can match a line in many ways, or looks back without a limit, freezes a phone on a long chat.
-import { DEF, buildScripts } from '../gen.js';
+import { DEF, buildScripts, lastBlock } from '../gen.js';
 
 const para = n => Array.from({ length: n }, (_, i) => 'word' + (i % 17) + (i % 9 === 0 ? ', and then: more | or' : '')).join(' ') + '.';
 const looks = [
@@ -43,6 +43,14 @@ for (const [paras, words] of [[14, 110], [60, 110], [400, 12], [8, 900]]) {
 // a tag that is opened and never closed, followed by long lines: every regex must give up quickly
 report('tag never closed, long lines', '<STATS>' + para(900) + '\n' + para(900) + '\n\n' + Array.from({ length: 10 }, () => para(300)).join('\n'));
 report('tag never closed, one endless line', '<STATS>' + para(4000));
+
+// "Add tag" and "Take from the last reply" look for the tag in every message of the chat: here none of them closes it
+const open = [`<STATS>${' '.repeat(50000)}x`, `<STATS>${' \n'.repeat(25000)}x`, '<STATS>\n'.repeat(6000)];
+const t0 = performance.now();
+lastBlock(Array.from({ length: 30 }, (_, i) => ({ mes: open[i % 3] })), 'STATS');
+const search = performance.now() - t0;
+worst = Math.max(worst, search);
+console.log('tag never closed, blanks: search in the chat'.padEnd(44), String(30 * 50000).padStart(7), 'chars  slowest', search.toFixed(1).padStart(7), 'ms lastBlock');
 
 console.log('worst:', worst.toFixed(1), 'ms');
 if (process.argv.includes('--check') && worst > 150) { console.error('too slow'); process.exit(1); }

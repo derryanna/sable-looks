@@ -357,13 +357,18 @@ export function applyDisplay(tag, text) {
 export function lastBlock(chat, name) {
     const n = String(name || '').replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
     if (!n) return '';
-    const re = new RegExp(`<${n}>\\s*([\\s\\S]*?)\\s*<\\/${n}>`, 'i');
+    // Two plain searches and a trim. One pattern for the whole block retries every blank after a tag that was never
+    // closed, and a few thousand of them freeze the page.
+    const open = new RegExp(`<${n}>`, 'i'), close = new RegExp(`<\\/${n}>`, 'i');
     const list = Array.isArray(chat) ? chat : [];
     for (let i = list.length - 1; i >= 0; i--) {
         const m = list[i];
         for (const text of [m?.mes, m?.extra?.extblocks, m?.extra?.display_text]) {
-            const hit = typeof text === 'string' && text.match(re);
-            if (hit && hit[1]) return hit[1];
+            const from = typeof text === 'string' && text.match(open);
+            if (!from) continue;
+            const rest = text.slice(from.index + from[0].length), end = rest.search(close);
+            const inside = end < 0 ? '' : rest.slice(0, end).trim();
+            if (inside) return inside;
         }
     }
     return '';
