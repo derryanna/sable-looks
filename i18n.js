@@ -18,6 +18,7 @@ const RU = {
     'Another regex already handles <{name}>: {list}. Turn it off there, or the two will fight.': 'Тег <{name}> уже обрабатывает другой регекс: {list}. Выключи его там, иначе два регекса будут спорить.',
     'Save & apply to chat': 'Сохранить и применить',
     'Saved': 'Сохранено',
+    'Saved. A reply is being written: the chat will show the new look when it ends.': 'Сохранено. Сейчас пишется ответ: чат покажет новый вид, когда он закончится.',
     'Delete this tag': 'Удалить этот тег',
     'Tap again to delete': 'Нажми ещё раз, чтобы удалить',
     'Menu language': 'Язык меню',

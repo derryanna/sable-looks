@@ -152,6 +152,42 @@ for (const change of [p => p.select(1), p => p.add('b'), p => p.add('c'), async 
     assert.equal(a.s.model, 'keep');
     assert.equal(tavern.saves, 1);
 }
+// "Save & apply" writes the scripts at once, but the chat is redrawn only when no reply is being written.
+{
+    const { tavern, panel } = setup(), toasts = [];
+    const apply = panel.querySelector('[data-act=apply]').listeners.click, tick = () => timers.pop()();
+    let reloads = 0;
+    Object.assign(tavern, { chatId: 'one', async reloadCurrentChat() { reloads++; } });
+    globalThis.toastr = { info: text => toasts.push(text) };
+    document.body.dataset = {};
+    await apply();
+    assert.equal(reloads, 1);
+    assert.equal(toasts.length, 0);
+
+    document.body.dataset.generating = 'true';
+    tavern.extensionSettings.regex.length = 0;
+    timers.length = 0;
+    await apply(); await apply();
+    assert.ok(tavern.extensionSettings.regex.length > 0);
+    assert.equal(toasts.length, 1);
+    assert.equal(timers.length, 1);
+    tick();
+    assert.equal(reloads, 1);
+    delete document.body.dataset.generating;
+    tick();
+    assert.equal(reloads, 2);
+    assert.equal(timers.length, 0);
+
+    // Another chat opened meanwhile: it was drawn with the new scripts already.
+    document.body.dataset.generating = 'true';
+    await apply();
+    tavern.chatId = 'two';
+    delete document.body.dataset.generating;
+    tick();
+    assert.equal(reloads, 2);
+    delete globalThis.toastr;
+}
+
 // The version in the panel is the one in manifest.json, and package.json agrees with it.
 {
     const { panel } = setup(), shown = () => panel.querySelector('.sl-version').textContent, fetch = globalThis.fetch;

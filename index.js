@@ -5,6 +5,7 @@ const KEY = 'sable_looks';
 const OLD_KEYS = ['tag_looks'];
 const UI_DEF = { fontSize: 13, lang: 'auto' };
 const ARM_MS = 4000;
+const REDRAW_MS = 500;
 const ctx = () => globalThis.SillyTavern.getContext();
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const PROSE = ['The lamp hums. Somewhere below, a door closes.',
@@ -306,13 +307,35 @@ function showActive() {
     if (el) m.scrollTop = el.offsetTop - 8;
 }
 
+// The tavern marks the page from the start of a reply until that reply is saved.
+const replying = () => document.body?.dataset?.generating === 'true';
+const openChat = () => { const c = ctx(); return c.chatId || c.getCurrentChatId?.(); };
+let redrawWaits = false;
+
+/** Redraws the open chat. A reload in the middle of a reply could lose that reply, so then it waits for the end. */
+async function redraw() {
+    const chat = openChat();
+    if (!chat || redrawWaits) return;
+    if (replying()) {
+        redrawWaits = true;
+        globalThis.toastr?.info(T('Saved. A reply is being written: the chat will show the new look when it ends.'), 'Sable Looks');
+        const check = () => {
+            if (replying()) { setTimeout(check, REDRAW_MS); return; }
+            redrawWaits = false;
+            if (openChat() === chat) redraw(); // another chat was already drawn with the new scripts
+        };
+        setTimeout(check, REDRAW_MS);
+        return;
+    }
+    try { await ctx().reloadCurrentChat(); } catch (e) { console.warn('[Sable Looks] chat redraw failed', e); }
+}
+
 /** Writes our regex scripts into the tavern's global list and redraws the chat. */
 async function apply() {
-    const c = ctx();
     writeScripts();
-    c.saveSettingsDebounced();
+    save();
     setDirty(false);
-    try { if (c.chatId || c.getCurrentChatId?.()) await c.reloadCurrentChat(); } catch (e) { console.warn('[Sable Looks] chat redraw failed', e); }
+    await redraw();
 }
 
 function addTag() {
