@@ -11,7 +11,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const PROSE = ['The lamp hums. Somewhere below, a door closes.',
     'A clock ticks on the shelf, slow and even.'];
 
-let st;                 // { tags: [{ name, sample, s }], active, ui }
+let st;                 // { tags: [{ name, sample, s, off }], active, ui }
 let root;               // panel element
 let styleTools = null;  // the tavern's own style scoping, for an honest preview
 let delArmed = false;
@@ -47,10 +47,13 @@ function load() {
 }
 const save = () => ctx().saveSettingsDebounced();
 
+/** A tag that is switched off keeps its look here and has no scripts. */
+const scripts = () => st.tags.filter(t => !t.off).flatMap(buildScripts);
+
 function writeScripts() {
     const list = regexList();
     for (let i = list.length - 1; i >= 0; i--) if (mine(list[i])) list.splice(i, 1);
-    list.push(...st.tags.flatMap(buildScripts));
+    list.push(...scripts());
 }
 
 const fromChat = name => lastBlock(ctx().chat, name);
@@ -96,16 +99,16 @@ function renderPreview() {
     box.querySelectorAll('details').forEach((d, i) => { d.dataset.k = String(i); if (openState[i]) d.open = true; });
 
     const t = cur(), note = root.querySelector('.sl-note');
-    note.textContent = !t ? '' : T({
+    note.textContent = !t ? '' : t.off ? T('<{name}> is switched off: its look is kept, the chat and the model get the tag as it is', { name: t.name }) : T({
         keep: 'The model always sees <{name}>',
         depth: 'The model sees <{name}> only in the last {n} replies',
         cut: 'The model never sees <{name}>',
     }[t.s.model] || '', { name: t.name, n: t.s.depth });
-    const w = root.querySelector('.sl-warn'), r = t ? rivals(t.name) : [];
+    const w = root.querySelector('.sl-warn'), r = t && !t.off ? rivals(t.name) : [];
     w.hidden = !r.length;
     w.textContent = r.length ? T('Another regex already handles <{name}>: {list}. Turn it off there, or the two will fight.', { name: t.name, list: r.join(', ') }) : '';
     showTips();
-    root.querySelector('.sl-hood').innerHTML = st.tags.flatMap(buildScripts).map(sc => `<li>${esc(sc.scriptName)}</li>`).join('') || `<li>${esc(T('nothing yet'))}</li>`;
+    root.querySelector('.sl-hood').innerHTML = scripts().map(sc => `<li>${esc(sc.scriptName)}</li>`).join('') || `<li>${esc(T('nothing yet'))}</li>`;
 }
 
 /** Says why a knob seems to do nothing, while it does nothing. Glass blur only shows through the see-through parts of a block. */
@@ -125,7 +128,7 @@ function showTips() {
 
 function renderChips() {
     root.querySelector('.sl-chips').innerHTML = st.tags.map((t, i) =>
-        `<button type="button" class="sl-chip ${i === st.active ? 'sl-on' : ''}" data-i="${i}">&lt;${esc(t.name)}&gt;</button>`).join('');
+        `<button type="button" class="sl-chip ${i === st.active ? 'sl-on' : ''} ${t.off ? 'sl-off' : ''}" data-i="${i}">&lt;${esc(t.name)}&gt;</button>`).join('');
 }
 
 const CORNERS = [['tl', 'Top left'], ['tr', 'Top right'], ['bl', 'Bottom left'], ['br', 'Bottom right']];
@@ -141,6 +144,7 @@ const FILE_HINTS = {
 const SECTIONS = [
     ['What the model wrote (sample)', [['sample', 'text']]],
     ['Behaviour', [
+        ['on', 'check', 'This tag is on'],
         ['mode', 'seg', 'In chat', [['open', 'Open box'], ['card', 'Card, opens on tap'], ['fold', 'Folded under a button'], ['hide', 'Hidden']]],
         ['label', 'input', 'Button text'],
         ['cardHead', 'seg', 'On top of a card', [['lines', 'First lines of the block'], ['label', 'The button text']]],
@@ -216,7 +220,7 @@ function renderEditor() {
     if (!t) { ed.innerHTML = `<p class="sl-hint sl-full">${esc(T('No tags yet. Type the name of a tag from your preset above, for example plan.'))}</p>`; return; }
     ed.innerHTML = SECTIONS.map(([title, items], si) => group(title, items.map(([k, type, rawLabel, a, b]) => {
         const label = esc(T(rawLabel || ''));
-        const v = k === 'sample' ? (t.sample || '') : ({ ...DEF, ...t.s })[k];
+        const v = k === 'sample' ? (t.sample || '') : k === 'on' ? !t.off : ({ ...DEF, ...t.s })[k];
         if (type === 'text') return `<textarea class="text_pole sl-sample sl-full" data-k="sample">${esc(v)}</textarea><p class="sl-hint sl-full">${esc(T('First line = title, the rest = body. Only for this preview: in chat the real reply is used.'))}</p><button type="button" class="menu_button sl-full" data-act="fromchat">${esc(T('Take from the last reply'))}</button>`;
         if (type === 'input') return `<div class="sl-row sl-stack sl-full"><label>${label}</label><input class="text_pole" type="text" data-k="${k}" value="${esc(v)}" placeholder="${esc(a ? T(a) : t.name)}"></div>`;
         if (type === 'color') return `<div class="sl-row sl-pair"><label>${label}</label><input type="color" data-k="${k}" value="${esc(v)}"></div>`;
@@ -467,6 +471,7 @@ function wire() {
     ed.addEventListener('input', e => {
         const el = e.target, k = el.dataset.k, t = cur(); if (!k || !t || el.type === 'file') return;
         if (k === 'sample') t.sample = el.value;
+        else if (k === 'on') { if (el.checked) delete t.off; else t.off = true; renderChips(); }
         else if (el.type === 'checkbox') t.s[k] = el.checked;
         else if (el.type === 'range') { t.s[k] = +el.value; el.nextElementSibling.textContent = el.value; if (k === 'picZoom') paintCrop(); }
         else t.s[k] = el.value;

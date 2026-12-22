@@ -15,6 +15,7 @@ const RU = {
     'The model always sees <{name}>': 'Модель всегда видит <{name}>',
     'The model sees <{name}> only in the last {n} replies': 'Модель видит <{name}> только в последних ответах: {n}',
     'The model never sees <{name}>': 'Модель никогда не видит <{name}>',
+    '<{name}> is switched off: its look is kept, the chat and the model get the tag as it is': 'Тег <{name}> выключен: вид сохранён, чат и модель получают тег как есть',
     'Another regex already handles <{name}>: {list}. Turn it off there, or the two will fight.': 'Тег <{name}> уже обрабатывает другой регекс: {list}. Выключи его там, иначе два регекса будут спорить.',
     'Save & apply to chat': 'Сохранить и применить',
     'Saved': 'Сохранено',
@@ -43,6 +44,7 @@ const RU = {
     'No <{name}> in the open chat yet': 'В открытом чате пока нет <{name}>',
 
     // behaviour
+    'This tag is on': 'Тег включён',
     'In chat': 'В чате',
     'Open box': 'Открытый блок',
     'Card, opens on tap': 'Карточка, открывается по нажатию',

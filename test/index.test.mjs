@@ -188,6 +188,38 @@ for (const change of [p => p.select(1), p => p.add('b'), p => p.add('c'), async 
     delete globalThis.toastr;
 }
 
+// A tag that is switched off keeps its look and has no scripts, also after a restart that rewrites them.
+{
+    const { st, tavern, panel, ed } = setup(), [a] = st.tags, look = a.s;
+    const apply = panel.querySelector('[data-act=apply]').listeners.click;
+    const flip = checked => ed.listeners.input({ target: { type: 'checkbox', checked, dataset: { k: 'on' } } });
+    const tagsWithScripts = () => [...new Set(tavern.extensionSettings.regex.map(sc => sc.id.split('-')[2]))];
+    const others = { id: 'made-by-else', findRegex: '/x/' };
+    tavern.extensionSettings.regex.push(others);
+    assert.match(ed.innerHTML, /<label>This tag is on<\/label><input type="checkbox" data-k="on" checked>/);
+    await apply();
+    assert.deepEqual(tagsWithScripts(), ['else', 'a', 'b']);
+    flip(false);
+    assert.equal(a.off, true);
+    assert.equal(a.s, look);
+    assert.equal(Object.hasOwn(a.s, 'on'), false);
+    assert.match(panel.querySelector('.sl-note').textContent, /<a> is switched off/);
+    assert.match(panel.querySelector('.sl-chips').innerHTML, /sl-off" data-i="0"/);
+    assert.doesNotMatch(panel.querySelector('.sl-hood').innerHTML, /&lt;a&gt;/);
+    await apply();
+    assert.deepEqual(tagsWithScripts(), ['else', 'b']);
+    st.gen = GENERATION - 1;
+    mount(panel);
+    assert.equal(st.gen, GENERATION);
+    assert.deepEqual(tagsWithScripts(), ['else', 'b']);
+    assert.match(ed.innerHTML, /data-k="on" >/);
+    flip(true);
+    assert.equal(Object.hasOwn(a, 'off'), false);
+    await apply();
+    assert.deepEqual(tagsWithScripts(), ['else', 'a', 'b']);
+    assert.ok(tavern.extensionSettings.regex.includes(others));
+}
+
 // The version in the panel is the one in manifest.json, and package.json agrees with it.
 {
     const { panel } = setup(), shown = () => panel.querySelector('.sl-version').textContent, fetch = globalThis.fetch;

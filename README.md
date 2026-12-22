@@ -29,7 +29,7 @@ Add as many tags as you like; each one has its own look.
 
 ## What you can set
 
-- **Behaviour.** An open box, a card that opens on tap, a block folded under a button, or hidden. A card can show the first lines of the block on top, or your own text with everything else hidden until you tap. What the model sees: always, only in the last N replies, or never.
+- **Behaviour.** Switch a tag off without deleting it: its look is kept, its scripts go away until you switch it on. An open box, a card that opens on tap, a block folded under a button, or hidden. A card can show the first lines of the block on top, or your own text with everything else hidden until you tap. What the model sees: always, only in the last N replies, or never.
 - **Box and text.** Colour, gradient, corners, frame, shadow, glass blur, size. Fonts: a list of built-in ones, any font your tavern or theme already has (by name), or your own font file.
 - **Title.** The first line as a title: left or centred, capitals, small caps, thin lines at the sides, an ornament.
 - **Lines.** Each line as a cell, 1 to 4 in a row or as wide as its text. `Label: value` splits into a label and a value. One-line blocks can be split by `|`. Bars for values like `45%` and `199/210`. Label on top with a big value. Cells that take a whole row. Sub-headings. Cells that open on tap, for example one per character.
@@ -113,7 +113,7 @@ The tests need only Node. They check the generated regexes and time them on long
 
 ## Что настраивается
 
-- **Поведение.** Открытый блок, карточка по нажатию, блок под кнопкой или скрытый. Карточка может показывать сверху первые строки блока или твой текст, а всё остальное прятать до нажатия. Что видит модель: всегда, только в последних N ответах или никогда.
+- **Поведение.** Тег можно выключить, не удаляя: вид сохраняется, а его регексы убираются, пока не включишь снова. Открытый блок, карточка по нажатию, блок под кнопкой или скрытый. Карточка может показывать сверху первые строки блока или твой текст, а всё остальное прятать до нажатия. Что видит модель: всегда, только в последних N ответах или никогда.
 - **Блок и текст.** Цвет, градиент, скругление, рамка, тень, размытие, размер. Шрифты: список встроенных, любой шрифт, который уже есть в таверне или теме (по названию), или свой файл шрифта.
 - **Заголовок.** Первая строка как заголовок: слева или по центру, заглавными, капителью, с линиями по бокам, с украшением.
 - **Строки.** Каждая строка как ячейка, от 1 до 4 в ряду или по ширине текста. `Название: значение` делится на название и значение. Блок в одну строку можно делить по `|`. Полоски для значений вроде `45%` и `199/210`. Название сверху и крупное значение. Ячейки на всю ширину. Подзаголовки. Ячейки, которые открываются по нажатию, например по одной на персонажа.
