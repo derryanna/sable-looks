@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 — 23 December 2026
+
+Для вас ничего не меняется. Скачивание файла, язык и номер версии теперь берутся из общего ядра расширений Sable.
+
+Nothing changes for you. File downloads, the language and the version number now come from the shared core of the Sable extensions.
+
 ## 0.9.0 — 22 December 2026
 
 ### Новое

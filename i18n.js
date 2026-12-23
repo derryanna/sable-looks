@@ -211,13 +211,7 @@ const RU = {
 
 export const DICTIONARIES = { ru: RU };
 
-/** 'ru' or 'en' for the 'auto' choice, from the tavern's language and then the browser's. */
-export function resolveLanguage(choice, win = globalThis) {
-    if (choice === 'ru' || choice === 'en') return choice;
-    let stored = '';
-    try { stored = win.localStorage?.getItem('language') ?? ''; } catch { /* storage is off */ }
-    return String(stored || win.navigator?.language || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
-}
+export { resolveLanguage } from './sable-core/language.js';
 
 /** A translator: takes the English line, returns it in the chosen language with {names} filled in. */
 export function makeT(language) {

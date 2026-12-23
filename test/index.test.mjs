@@ -19,7 +19,7 @@ class Element {
 }
 
 const anchor = { click() {}, remove() {} };
-globalThis.document = { readyState: 'loading', addEventListener() {}, createElement: () => anchor, body: { appendChild() {} } };
+globalThis.document = { readyState: 'loading', addEventListener() {}, createElement: () => anchor, body: { append() {} }, defaultView: globalThis };
 const timers = [], warnings = [];
 globalThis.setTimeout = fn => timers.push(fn);
 globalThis.fetch = () => assert.fail('unexpected fetch');
@@ -28,8 +28,8 @@ console.warn = (...args) => warnings.push(args);
 // Mount the real panel handlers without loading SillyTavern's UI module.
 const entry = new URL('../index.js', import.meta.url);
 const source = readFileSync(entry, 'utf8').replaceAll('import.meta.url', JSON.stringify(entry.href)).replace(/from '(\.\/[^']+)'/g, (_, path) => `from '${new URL(path, entry).href}'`);
-const mountSource = source + '\nexport function mount(panel) { load(); root = panel; drawShell(); }\nexport { readVersion };\n//# sourceURL=sable-looks-index.js';
-const { mount, readVersion } = await import('data:text/javascript;base64,' + Buffer.from(mountSource).toString('base64'));
+const mountSource = source + '\nexport function mount(panel) { load(); root = panel; drawShell(); }\nexport { loadVersion };\n//# sourceURL=sable-looks-index.js';
+const { mount, loadVersion } = await import('data:text/javascript;base64,' + Buffer.from(mountSource).toString('base64'));
 
 const tag = (name, radius) => ({ name, sample: 'local sample', s: { ...DEF, radius, label: name } });
 const click = (node, selector, button) => node.listeners.click({ target: { closest: key => key === selector ? button : null } });
@@ -226,7 +226,7 @@ for (const change of [p => p.select(1), p => p.add('b'), p => p.add('c'), async 
     const json = name => JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'));
     assert.equal(shown(), 'Sable Looks');
     globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(readFileSync(new URL(url), 'utf8')) });
-    await readVersion();
+    await loadVersion();
     globalThis.fetch = fetch;
     assert.match(json('manifest.json').version, /^\d+\.\d+\.\d+$/);
     assert.equal(shown(), `Sable Looks ${json('manifest.json').version}`);

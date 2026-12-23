@@ -1,5 +1,7 @@
 import { DEF, OWNER, OLD_OWNERS, ORNAMENTS, GENERATION, cleanName, buildScripts, applyDisplay, lastBlock } from './gen.js';
 import { LANGUAGES, makeT, resolveLanguage } from './i18n.js';
+import { downloadFile } from './sable-core/file.js';
+import { readVersion } from './sable-core/version.js';
 
 const KEY = 'sable_looks';
 const OLD_KEYS = ['tag_looks'];
@@ -401,11 +403,7 @@ async function exportLook() {
         look.fontFile = '';
     }
     const file = { app: 'sable-looks', format: 1, name: t.name, look, pictures, fonts };
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }));
-    a.download = `sable-look-${t.name.replace(/[^\w-]+/g, '_') || 'tag'}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    downloadFile(document, `sable-look-${t.name.replace(/[^\w-]+/g, '_') || 'tag'}.json`, JSON.stringify(file, null, 1));
 }
 
 /** Reads a look file. Only known settings of the right kind are taken; pictures are stored on this tavern. */
@@ -530,11 +528,8 @@ function wire() {
 }
 
 const showVersion = () => { root.querySelector('.sl-version').textContent = `Sable Looks ${version}`.trim(); };
-async function readVersion() {
-    try {
-        const res = await fetch(new URL('./manifest.json', import.meta.url), { cache: 'no-cache' });
-        if (res.ok) version = String((await res.json()).version || '');
-    } catch (e) { console.warn('[Sable Looks] version not read', e); }
+async function loadVersion() {
+    version = await readVersion(new URL('./manifest.json', import.meta.url));
     showVersion();
 }
 
@@ -571,7 +566,7 @@ async function init() {
     root.innerHTML = '<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>Sable Looks</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"></div></div>';
     host.appendChild(root);
     drawShell();
-    readVersion();
+    loadVersion();
     const c = ctx();
     c.eventSource?.on?.(c.eventTypes?.CHAT_CHANGED ?? c.event_types?.CHAT_CHANGED, () => { if (root.isConnected) renderPreview(); });
 }
