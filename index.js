@@ -7,7 +7,7 @@ const UI_DEF = { fontSize: 13, lang: 'auto' };
 const ARM_MS = 4000;
 const REDRAW_MS = 500;
 const ctx = () => globalThis.SillyTavern.getContext();
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PROSE = ['The lamp hums. Somewhere below, a door closes.',
     'A clock ticks on the shelf, slow and even.'];
 

@@ -28,8 +28,8 @@ console.warn = (...args) => warnings.push(args);
 // Mount the real panel handlers without loading SillyTavern's UI module.
 const entry = new URL('../index.js', import.meta.url);
 const source = readFileSync(entry, 'utf8').replaceAll('import.meta.url', JSON.stringify(entry.href)).replace(/from '(\.\/[^']+)'/g, (_, path) => `from '${new URL(path, entry).href}'`);
-const mountSource = source + '\nexport function mount(panel) { load(); root = panel; drawShell(); }\nexport { readVersion };\n//# sourceURL=sable-looks-index.js';
-const { mount, readVersion } = await import('data:text/javascript;base64,' + Buffer.from(mountSource).toString('base64'));
+const mountSource = source + '\nexport function mount(panel) { load(); root = panel; drawShell(); }\nexport { readVersion, esc };\n//# sourceURL=sable-looks-index.js';
+const { mount, readVersion, esc } = await import('data:text/javascript;base64,' + Buffer.from(mountSource).toString('base64'));
 
 const tag = (name, radius) => ({ name, sample: 'local sample', s: { ...DEF, radius, label: name } });
 const click = (node, selector, button) => node.listeners.click({ target: { closest: key => key === selector ? button : null } });
@@ -233,5 +233,8 @@ for (const change of [p => p.select(1), p => p.add('b'), p => p.add('c'), async 
     assert.equal(json('package.json').version, json('manifest.json').version);
     assert.doesNotMatch(source, /['"`]\d+\.\d+\.\d+['"`]/);
 }
+// The HTML escaper covers the apostrophe too, so text is safe inside a single-quoted attribute.
+assert.equal(esc(`<a href="x" title='y'>&</a>`), '&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;');
+assert.equal(esc("it's"), 'it&#39;s');
 assert.equal(warnings.length, 13);
 console.log('look export, import and reset tests ok');
